@@ -42,7 +42,25 @@ flowchart LR
 
 电脑只用于配对、打包、安装和维护。按键、租约与界面恢复都在电视端运行。1.0.9 的 root 助手通过 listLaunchPoints 获取可启动应用，将本地图标转换为图片数据返回前端。桌面首次加载、再次打开或手动刷新时更新列表，读取失败则保留缓存和打包时清单。隐藏选择和排序分别保存在前端 localStorage 中。
 
-## 1.5.0 系统 Home
+## 1.6.0 架构收敛：回归 Route A（`helper-home` + `lginput2` 原生拦截）
+
+1.5.0–1.5.13 期间引入的 `system-home` bind mount 方案虽然消除了应用退回时的一帧闪回，但因为开机时 `sam` 早于 Homebrew 启动且按硬件保护规则严禁在开机阶段重启 `sam`，导致系统进入长期的状态分裂：磁盘目录被替换为 `type: web` 的自建桌面，而 `sam` 内存缓存的 `com.webos.app.home` 仍为 `type: flutter`。升级到 webOS 26（Rockhopper 11.2.0）后，这一分裂直接引发两点致命冲突：
+
+1. `preload-manager` 周期性拉起 `com.webos.app.home`（CRIU 预加载）导致 `flutter-client` 每 3–4 秒崩溃重拉，推高系统负载并阻塞关机 `Prepare Active Standby`；
+2. 非独占 `/dev/input` 轮询下的 500ms 长按抢跑无法阻止 `surface-manager` 接收长按 HOME，触发 webOS 26 新增的 `com.webos.app.screenzoom` 放大窗口。
+
+因此 **1.6.0 起彻底废除 `system-home` 覆盖模式（移除 `service/as-home.sh`）**，全面收敛到单一路线 **Route A**：
+
+- **零系统目录覆盖**：`/usr/palm/applications/com.webos.app.home` 与原厂 Flutter 桌面保持原样，`sam`、`preload-manager`、`bootd` 与 HDMI 输入会话始终状态一致。
+- **单一输入拦截点**：`service/native-home.js` 通过 `ezinject` 将 `libinputhookpp.so` 注入 `lginput2`（内置开机重试），以 400ms `lease` 控制 `773: timed_ignore`：
+  - 短按 HOME（`< 650ms`）：`lginput2` 拦截事件不写 `/dev/uinput`，经 `events.sock` 直接拉起 `com.gathin.tvhome`；
+  - 长按 HOME（`>= 650ms`）：同样不放行原始按键给 `surface-manager`（阻断 `screenzoom` 放大窗口），松手时由 `service/service.js` 取消 `return-origin` 并经 Luna 拉起原厂 `com.webos.app.home`；
+  - 长按 Back（`> 650ms`）：保留为全局应急逃生门（短按 Back 完全交还应用与系统）。
+- **职责单一的辅助模块**：`service/return-origin.js` 仅追踪从 `com.gathin.tvhome` 启动的内容应用会话；`service/resume-state.js` 仅恢复 `com.gathin.tvhome` 并对物理 HDMI 输入保持单向保护；`service/optimize.sh` 保留 `com.webos.app.home` 原生预加载，且不再停用 `alwaysready.service`。
+
+---
+
+## 历史记录：1.5.0 系统 Home（已于 1.6.0 废除）
 
 系统 Home 模式把已安装的桌面复制到内存，修改副本的 `appid` 为 `com.webos.app.home`，再用 bind mount 覆盖 LG 原厂 Home 目录，重启应用管理器 `sam`。这样 webOS 原本要打开原厂 Home 的所有路径都会打开桌面，应用退出不再需要事后拉回，也不会先显示原厂 Home。
 

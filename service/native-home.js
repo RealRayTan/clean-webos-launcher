@@ -13,7 +13,7 @@ module.exports.start = function (onKey, log) {
   if (!fs.existsSync(enabled)) return;
   fs.mkdirSync(directory, { recursive: true, mode: 448 });
   fs.chmodSync(directory, 448);
-  var healthy = false, ownsSocket = false;
+  var healthy = false, ownsSocket = false, retryTimer = null, leaseTimer = null, injectAttempts = 0;
   function clearLease() { try { fs.unlinkSync(lease); } catch (error) {} }
   var server = net.createServer(function (connection) {
     var frame = '';
@@ -30,11 +30,8 @@ module.exports.start = function (onKey, log) {
   });
   server.on('error', function (error) { healthy = false; if (ownsSocket) clearLease(); log('native socket error: ' + error.message); });
   function listen() { server.listen(socket, onListening); }
-  function onListening() {
-    ownsSocket = true;
-    clearLease();
-    fs.chmodSync(socket, 384);
-    var target;
+  function findLginput2() {
+    var target = null;
     fs.readdirSync('/proc').some(function (pid) {
       if (!/^\d+$/.test(pid)) return false;
       try {
@@ -44,7 +41,20 @@ module.exports.start = function (onKey, log) {
         target = pid; return true;
       } catch (error) { return false; }
     });
-    if (!target) { log('native: no eligible lginput2'); return; }
+    return target;
+  }
+  function attachToLginput2() {
+    if (!ownsSocket || fs.existsSync(disabled) || !fs.existsSync(enabled)) return;
+    var target = findLginput2();
+    if (!target) {
+      if (injectAttempts < 5) {
+        injectAttempts++;
+        retryTimer = setTimeout(attachToLginput2, 2000);
+        return;
+      }
+      log('native: no eligible lginput2');
+      return;
+    }
     var library = __dirname + '/native/libinputhookpp.so';
     function verify() {
       healthy = fs.readFileSync('/proc/' + target + '/maps', 'utf8').indexOf(library) >= 0;
@@ -57,8 +67,14 @@ module.exports.start = function (onKey, log) {
     }
     child.execFile(__dirname + '/native/ezinject', ['-l', '/tmp/lg-c5-native-input.log', target, library], { timeout: 15000 }, function (error, stdout, stderr) {
       log('native injection: ' + (error ? error.message : 'ok') + ' ' + String(stderr).slice(-500));
-      try { verify(); } catch (error) { log('native verify: ' + error.message); }
+      try { verify(); } catch (err) { log('native verify: ' + err.message); }
     });
+  }
+  function onListening() {
+    ownsSocket = true;
+    clearLease();
+    fs.chmodSync(socket, 384);
+    attachToLginput2();
   }
   if (!fs.existsSync(socket)) listen();
   else {
@@ -79,13 +95,15 @@ module.exports.start = function (onKey, log) {
       } catch (error) { log('native IPC recovery: ' + error.message); }
     });
   }
-  setInterval(function () {
+  leaseTimer = setInterval(function () {
     if (!ownsSocket) return;
     if (healthy && !fs.existsSync(disabled) && fs.existsSync(enabled)) {
       try { fs.writeFileSync(lease, '', { mode: 384 }); } catch (error) { clearLease(); }
     } else clearLease();
   }, 400);
   function cleanup() {
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    if (leaseTimer) { clearInterval(leaseTimer); leaseTimer = null; }
     if (!ownsSocket) return;
     clearLease();
     try { fs.unlinkSync(socket); } catch (error) {}

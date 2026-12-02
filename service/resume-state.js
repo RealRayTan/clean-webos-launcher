@@ -1,10 +1,11 @@
 'use strict';
-exports.start = function (service, fs, launch, log, enabled, isSystemHome) {
+exports.start = function (service, fs, launch, log, enabled) {
   var file = '/var/lib/lg-c5-home/last-screen.json';
-  var desktop = typeof isSystemHome === 'function' && isSystemHome() ? 'com.webos.app.home' : 'com.gathin.tvhome';
+  var desktop = 'com.gathin.tvhome';
   var saved = null, committed = null, foreground = null, writes = 0;
   var phase = 'boot', powerRequest = null, operation = null, attempts = 0;
   try { saved = committed = JSON.parse(fs.readFileSync(file, 'utf8')).appId; } catch (error) {}
+
   function persist() {
     if (!saved || saved === committed || writes >= 3) return;
     writes++;
@@ -15,24 +16,23 @@ exports.start = function (service, fs, launch, log, enabled, isSystemHome) {
       log('remember screen: ' + saved);
     } catch (error) { log('remember screen failed: ' + error.message); }
   }
-  var userNavigated = false;
+
   function isPhysicalInput(id) {
     return /^com\.webos\.app\.(hdmi[1-4]|livetv)$/.test(id);
   }
-  function isDesktopId(id) {
-    return id === desktop || id === 'com.webos.app.home' || id === 'com.gathin.tvhome';
-  }
+
   function remember(id) {
     if (!id || id === 'com.webos.app.screensaver') return;
-    if (isPhysicalInput(saved) && id === 'com.webos.app.home' && !userNavigated) return;
-    userNavigated = false;
+    if (isPhysicalInput(saved) && id === 'com.webos.app.home') return;
     if (id !== saved) { saved = id; writes = 0; }
     persist();
   }
+
   function invalidate() {
     if (operation) clearTimeout(operation.timer);
     operation = null;
   }
+
   function restore() {
     if (phase === 'restoring') return;
     if (attempts >= 3) { phase = 'failed'; return; }
@@ -55,7 +55,7 @@ exports.start = function (service, fs, launch, log, enabled, isSystemHome) {
       var data = result && result.payload;
       if (!data || data.returnValue !== true) { finish(false); return; }
       foreground = data.appId;
-      var safe = !foreground || foreground === desktop || foreground === 'com.webos.app.home' || /^com\.webos\.app\.hdmi[1-4]$/.test(foreground) || foreground === 'com.webos.app.livetv';
+      var safe = !foreground || foreground === desktop || foreground === 'com.webos.app.home' || isPhysicalInput(foreground);
       if (saved === desktop && safe) {
         launch('restore-last-desktop', function (ok) {
           if (!valid()) return;
@@ -65,6 +65,7 @@ exports.start = function (service, fs, launch, log, enabled, isSystemHome) {
       } else { remember(foreground); finish(true); }
     });
   }
+
   var resumeSubTimer = null;
   function handleResumeForeground(response) {
     var data = response && response.payload;
@@ -74,16 +75,18 @@ exports.start = function (service, fs, launch, log, enabled, isSystemHome) {
     }
     var id = typeof data.appId === 'string' ? data.appId : '';
     if (!id || id === 'com.webos.app.screensaver') return;
-    if (isPhysicalInput(saved) && id === 'com.webos.app.home' && !userNavigated) return;
+    if (isPhysicalInput(saved) && id === 'com.webos.app.home') return;
     foreground = id;
     if (phase === 'active') remember(foreground);
   }
+
   function connectResume() {
     if (resumeSubTimer) { clearTimeout(resumeSubTimer); resumeSubTimer = null; }
     service._resumeForeground = service.subscribe('luna://com.webos.applicationManager/getForegroundAppInfo', { subscribe: true });
     service._resumeForeground.on('response', handleResumeForeground);
   }
   connectResume();
+
   function poll() {
     if (!enabled()) { invalidate(); return; }
     persist();
@@ -106,6 +109,7 @@ exports.start = function (service, fs, launch, log, enabled, isSystemHome) {
       restore();
     });
   }
+
   poll(); setInterval(poll, 1000);
   var statusFn = function () {
     return { phase: phase, lastScreen: saved, persistedScreen: committed, persistencePending: saved !== committed };

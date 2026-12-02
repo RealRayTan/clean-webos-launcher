@@ -21,8 +21,8 @@
   系统 `lastInputApp` 和 `physicalLastInputApp` 只能设置为物理 HDMI 接口（如 `com.webos.app.hdmi4`），严禁设置为非法的应用 ID 或 `com.webos.app.livetv`，避免广播进程常驻抢占硬件多媒体通道。
 - **严禁重启 `sam` 与强杀系统核心进程**：
   `sam`（系统应用管理器）管理整机显示会话。开机或前台运行中重启 `sam` 会直接摧毁活跃的 HDMI 会话并导致 `bootd` 强制重拉桌面。自启挂载脚本严禁执行 `systemctl restart sam`。严禁对 `com.webos.app.home` 与 `com.webos.app.screensaver` 执行 `pkill -9`，避免触发系统应用管理器的崩溃拉回守护。
-- **系统 Home 模式长按 HOME 抢占接管**：
-  系统 Home 挂载模式通过 bind mount 覆盖原厂主页。原厂 Flutter 桌面文件在挂载生效期间不可执行。严禁将长按 HOME 事件放行给底层 webOS。后台服务在 HOME 键按下达 500 毫秒时必须抢占拉起自建桌面，防止 LSM 视窗合成器触发原厂最近任务面板并导致死黑屏和按键假死。
+- **原生按键拦截与系统 Home 不覆盖原则（Route A / helper-home）**：
+  严禁在开机自启中对 `/usr/palm/applications/com.webos.app.home` 进行 bind mount 覆盖，也不得停用 `com.webos.app.home` 预加载或重启 `sam`，确保 `sam`、`preload-manager` 与原厂 Flutter 桌面始终保持状态一致。HOME 键（`773`）统一由 `service/native-home.js` 通过 `lginput2`（`libinputhookpp.so` + 400ms `lease`）在输入层拦截：短按启动 `com.gathin.tvhome`，长按先取消 `return-origin` 再通过 Luna 拉起原厂 `com.webos.app.home`，避免将原始长按事件穿透给底层 `surface-manager` 误触发 webOS 26 `screenzoom` 放大窗口。
 - **输入源状态单向保护**：
   当前台为物理 HDMI 时，关机下电与信号丢失触发的系统 `com.webos.app.home` 回退事件属于操作系统默认行为。状态持久化层必须严格过滤该事件。仅在用户通过遥控器按键显式发起导航时，才允许将持久化状态更新为桌面。
 - **核心系统依赖保护**：

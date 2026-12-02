@@ -1,5 +1,13 @@
 # 版本变化
 
+## 1.6.0 — 2026-12-02
+
+- **架构重构为 Route A（`helper-home` + `lginput2` 原生拦截），彻底适配 webOS 26**：
+  - 废除 `system-home` 延迟 bind-mount 覆盖 `/usr/palm/applications/com.webos.app.home` 的分裂机制（移除 `service/as-home.sh` 及 `40-gathin-as-home` / `41-gathin-screensaver` 开机覆盖挂载），消除 `sam` 缓存与磁盘类型不一致导致的 `preload-manager` 死循环重启、`load average` 飙升及 `Prepare Active Standby` 关机卡死风险。
+  - 统一启用 `service/native-home.js` + `/home/root/.config/lginputhook/keybinds.json`（`773: timed_ignore`），为 `lginput2` 注入增加开机就绪重试；短按 HOME 零闪回打开 `com.gathin.tvhome`，长按 HOME 阻断 `surface-manager` 误触发 webOS 26 `screenzoom` 放大窗口并正常呼出原厂 `com.webos.app.home`。
+  - 精简 `service/service.js`、`service/return-origin.js`、`service/resume-state.js`、`tools/install.py` 与 `tools/desktop_mode.py`，移除 `isSystemHome()` 竞态抢跑分支与 HDMI 下短按 Back 劫持。
+  - 调整 `service/optimize.sh`，移除对 `alwaysready.service` 的停用，保留 `com.webos.app.home` 原生预加载。
+
 ## 1.5.13 — 2026-11-08
 
 - 彻底根除长按 HOME 键黑屏死锁与按键失灵：在系统 Home 挂载模式下，对 HOME 键增加 500ms 抢占式桌面拉起机制，在 LSM 合成器触发原生最近任务之前完成接管，彻底杜绝调用已被遮蔽的 Flutter 原厂桌面导致黑屏与焦点假死；在 `as-home.sh` 中强制从 `keybinds.json` 中移除 773 键的 `timed_ignore`，杜绝历史残留配置引发的事件穿透；消除前台卡死引发遥控器关机键无响应问题。

@@ -11,7 +11,6 @@ mkdir -p "$STATE"
 UNITS="
 com.webos.service.mycar.service
 com.webos.service.buddyconnector.service
-alwaysready.service
 ai-inference-manager.service
 service-logger.service
 rdxd.service

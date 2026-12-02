@@ -1,37 +1,35 @@
 # LG webOS 极简海报中文桌面
 
-> 为已 root 的 LG webOS 电视打造的沉浸式海报桌面。彻底告别原厂广告与卡顿，满血释放 OLED 画质潜力与系统可用内存。
+> 为已 root 的 LG webOS 电视打造的沉浸式海报桌面。告别原厂首页广告与卡顿，以输入层无感接管取代脆弱的系统目录覆盖，保持原厂主页、HDMI 与开关机链路稳定可靠。
 
 **简体中文** | [English](README.en.md)
 
-当前实机与源码版本：**v1.5.9**。适用平台：LG webOS 24 与 webOS 25（实测验证机型：LG OLED42C5XCA）。
+当前实机与源码版本：**v1.6.0**。适用平台：LG webOS 24 / 25 / 26（已实机验证：LG OLED42C5XCA，webOS 26 / Rockhopper 11.2.0）。
 
 ---
 
-## 为什么替换原厂首页？
+## 为什么选择本桌面？
 
-LG 原厂 webOS 首页存在开机商业广告、滚动推荐横幅与后台遥测。应用退出时也经常出现原厂首页闪回与卡顿。
+LG 原厂 webOS 首页存在开机商业广告、滚动推荐横幅与后台遥测。本项目通过 **Route A（`helper-home` + `lginput2` 原生输入层拦截）** 将实体遥控器 HOME 键与后台桌面调度独立接管：桌面直接运行在电视端 Linux 系统上，不需要外部电视盒子，也不需要电脑常开。
 
-本项目通过底层非侵入式挂载，将电视首页彻底替换为轻盈纯净的海报流桌面。桌面直接运行在电视端 Linux 系统上，不需要外部电视盒子，也不需要电脑常开。
-
-| 体验维度 | LG 原厂 webOS 首页 | 本项目海报桌面 (v1.5.9) |
+| 体验维度 | LG 原厂 webOS 首页 | 本项目海报桌面 (v1.6.0) |
 |---|---|---|
-| **启动速度** | 强制等待网络推广与商业卡片加载 | 秒级直达，无任何商业广告插播 |
-| **应用退出** | 退回原厂主页并伴随界面重绘 | 退出后直接回到桌面，保持原会话现场 |
-| **可用物理内存** | 开机后通常仅剩约 450 MB | **测定稳定在 750 至 800 MB**（提升约 80%） |
+| **启动与唤起** | 强制等待商业卡片与推荐流加载 | 短按 HOME 在 `lginput2` 层直接拦截唤起，零广告、无原厂闪回 |
+| **原厂桌面共存** | 覆盖系统目录易引发 `sam` / `preload-manager` 冲突 | **长按 HOME（≥ 650ms）直达原厂首页**，且阻断 webOS 26 放大窗口误触 |
+| **应用退出** | 停留在原厂主页 | 从自建桌面启动的内容应用退出后自动回到自建桌面 |
+| **系统减负** | 开机常驻 YouTube / LG 频道预加载与遥测 | 停用冗余后台预加载与广告推广，内置内核缓存一键与闲置清理 |
 | **OLED 视觉** | 杂乱高亮度色块与全屏浅色底色 | Pure OLED 纯黑底色，像素级完全关闭 |
-| **防烧屏保护** | 原厂时钟时常被应用内覆盖层遮挡 | 独立系统级屏保，25 秒浮动位移防烧屏 |
-| **多设备联动** | 关机容易丢失电脑或游戏机输入源 | 待机唤醒自动恢复 HDMI 输入与设备标签 |
-| **固件安全性** | 传统硬改需修改只读系统分区 | **只读 Bind Mount**，不写系统分区，一键完整还原 |
+| **多设备联动** | 易受开机重拉影响丢掉输入源 | 待机唤醒严格保留电脑 / 游戏机物理 HDMI 输入源与设备标签 |
+| **固件安全性** | 不修改系统分区、不替换 `com.webos.app.home` | **零系统目录覆盖**，助手异常退出 400ms 自动放行原生按键，一键还原 |
 
 ---
 
 ## 核心特性
 
-### 1. 系统级无感替代 (True System Home)
-- **真原生挂载**：直接覆盖 `com.webos.app.home`。短按 Home、应用退出和开机均直接进入，无原厂首页闪烁。
-- **持久化闪存存储**：挂载暂存目录迁移至闪存持久化路径，彻底消除桌面静态资源对系统 tmpfs 内存盘的挤占。
-- **安全逃生门**：第三方应用（如哔哩哔哩、YouTube）内短按返回完全交由应用内处理；长按返回约 0.7 秒可强行拉回桌面，彻底消除切源黑屏死锁。
+### 1. 原生输入层接管与安全共存 (Route A / `helper-home`)
+- **`lginput2` 层拦截**：通过 `service/native-home.js`（`ezinject` + `libinputhookpp.so` + 400ms 租约）直接拦截遥控器 HOME 键（`773`）：短按零闪回打开 `com.gathin.tvhome`；长按经由 Luna 打开原厂 `com.webos.app.home`，并阻断长按事件穿透到底层合成器（避免 webOS 26 触发 `screenzoom` 放大窗口）。
+- **不覆盖原厂系统 Home**：不向 `/usr/palm/applications/com.webos.app.home` 执行 bind mount，不重启或强杀 `sam`，从根本上杜绝 `sam` 状态分裂与 `preload-manager` 死循环。
+- **断线自适应兜底**：若桌面后台助手退出，400ms 租约自动失效，`lginput2` 立即恢复原厂按键直通，遥控器永不失灵；第三方应用卡死时可长按返回（`> 650ms`）强制回到桌面。
 
 ### 2. 沉浸式海报流与影视雷达 (Cinema Posters)
 - **多平台动态海报**：实时拉取哔哩哔哩热门、YouTube NASA、Netflix 周榜、Apple TV 精选与 TMDB（Prime Video / Disney+ / Max）公开片库封面。
@@ -44,22 +42,21 @@ LG 原厂 webOS 首页存在开机商业广告、滚动推荐横幅与后台遥�
 - **串行异步解码 (`PreloadQueue`)**：单任务排队执行图像解码，遥控器切项期间自动暂停，静止后恢复，消除密集并发解码卡顿。
 - **零实时高斯模糊**：彻底剔除 1080p 实时高斯模糊与卡片软阴影，滑动过渡交由合成器线程硬件加速，满帧 60 FPS 滚动。
 
-### 4. 深度系统减负与内核清理 (Debloat & RAM Manager)
-- **后台常驻预载切断**：自动停用 YouTube 与 LG 频道后台静默预加载，阻止其侵占 160MB 以上物理内存。
-- **厂商遥测与臃肿服务停用**：安全停用 `service-logger`、`ai-inference-manager`、`alwaysready` 等 8 个无用后台系统守护进程，关闭系统推广开关。
+### 4. 系统减负与内核清理 (Debloat & RAM Manager)
+- **后台常驻预载切断**：停用 YouTube（`youtube.leanback.v4`）与 LG 频道（`com.webos.app.lgchannels`）后台静默预加载（保留原厂 `com.webos.app.home` 正常预加载）。
+- **遥测与推广压制**：停用非必要遥测守护进程并关闭主页推广、屏保广告、AI Nudge 与广告追踪，严格保留 `sdx`（设置菜单）、`ss.gateway`（投屏发现）、`connman` 与 `alwaysready`（待机电源）。
 - **内核内存一键与闲置清理**：菜单集成“清理内存”，调用 root 权限释放 Linux 内核 PageCache 缓存；闲置 5 分钟在桌面或屏保下自动静默回收，观影与 HDMI 游戏自动避让。
-- **安全红线守则**：严格排除 `sdx`（保障齿轮设置菜单可用）与 `ss.gateway`（保障手机投屏正常）。
 
-### 5. 专为 OLED 定制的美学与屏保 (OLED First)
+### 5. OLED 主题与实时天气
 - **四套主题与动态冷岩**：支持自动、深色、冷岩浅色与 Pure OLED 纯黑。
-- **系统屏保深度替换**：覆盖 LG 原厂 `com.webos.app.screensaver`，3 分钟无操作由系统自动拉起纯黑浮动时钟，每 25 秒轻微位移，任意按键退出，保护面板不烧屏。
 - **实时天气与日出日落**：本地气象数据驱动，支持根据日出日落时间自动切换深浅主题。
+- **可选 OLED 屏保替换**：如需替换原厂屏保，可单独使用 `tools/screensaver_mode.py`（默认保持原厂屏保，避免与无重启 `sam` 产生缓存冲突）。
 
 ---
 
 ## 界面展示
 
-| LG 原厂首页 (臃肿横幅) | 项目中文桌面 (冷岩浅色) | 系统屏保 (纯黑浮动防烧屏) |
+| LG 原厂首页 (臃肿横幅) | 项目中文桌面 (冷岩浅色) | 系统屏保 (可选独立替换) |
 |---|---|---|
 | [![LG 原厂首页](docs/images/lg-home.png)](docs/images/lg-home.png) | [![中文桌面](docs/images/poster-home-1.5.3.png)](docs/images/poster-home-1.5.3.png) | [![系统屏保](docs/images/screensaver-1.5.3.png)](docs/images/screensaver-1.5.3.png) |
 
@@ -70,7 +67,8 @@ LG 原厂 webOS 首页存在开机商业广告、滚动推荐横幅与后台遥�
 ### 前置要求
 1. 电视已完成 root，并安装好 **Homebrew Channel**。
 2. 开启 Homebrew Channel 设置中的 **SSH 服务**（默认端口 22，建议配置公钥免密登录）。
-3. 本机安装有 Python 3.12 与 Node.js 22。
+3. 建议在电视端确认启用更新屏蔽（`touch /var/luna/preferences/webosbrew_block_updates`），避免固件静默 OTA 升级覆盖 root 环境。
+4. 本机安装有 Python 3.12 与 Node.js 22。
 
 ### 安装步骤
 1. 配置连接目标（环境变量优先，也支持 `~/.ssh/config` 中的 `Host lgtv` 别名）：
@@ -92,18 +90,18 @@ LG 原厂 webOS 首页存在开机商业广告、滚动推荐横幅与后台遥�
    ```
 安装工具完成后电视无需重启，直接按遥控器 Home 键即可体验。
 
-### 一键恢复与回滚
-- **恢复 LG 原厂首页与原厂屏保**：
+### 一键恢复与开关
+- **停用自定义桌面接管（恢复纯原厂 HOME 键行为）**：
   ```sh
   .venv/bin/python tools/desktop_mode.py off
   ```
-- **重新激活自定义桌面**：
+- **重新启用自定义桌面接管（`helper-home` + 原生 Hook）**：
   ```sh
   .venv/bin/python tools/desktop_mode.py on
   ```
-- **仅恢复原厂屏保**：
+- **可选：单独启用 / 恢复 OLED 纯黑屏保替换**：
   ```sh
-  .venv/bin/python tools/screensaver_mode.py off
+  .venv/bin/python tools/screensaver_mode.py on   # 或 off
   ```
 
 ---
@@ -112,11 +110,11 @@ LG 原厂 webOS 首页存在开机商业广告、滚动推荐横幅与后台遥�
 
 | 遥控器操作 | 系统响应与动作 |
 |---|---|
-| **短按 Home 键** | 秒级回到海报桌面 |
-| **长按 Home 键** | 触发系统默认长按路径 |
-| **应用内短按返回** | 优先响应第三方应用自有返回逻辑 |
-| **应用无法退出时** | **长按返回约 0.7 秒**强行退出回到桌面（逃生通道） |
-| **关机后待机唤醒** | 关机前若为桌面则恢复桌面；若为 HDMI 则保留原厂输入源 |
+| **短按 Home 键** | 秒级打开海报桌面（无原厂闪回） |
+| **长按 Home 键（≥ 650ms）** | 打开 LG 原厂系统桌面（不触发放大窗口） |
+| **应用内短按返回** | 优先响应第三方应用自有返回逻辑；从本桌面进入的应用退出时自动回到本桌面 |
+| **应用卡死或无法退出时** | **长按返回约 0.7 秒**强行回到海报桌面（逃生通道） |
+| **关机后待机唤醒** | 关机前若为桌面则恢复桌面；若为 HDMI 则保留物理输入源 |
 | **主菜单按向右键** | 顶栏直接进入“探索热门”全景影视大厅 |
 | **菜单选择“清理内存”** | 手动执行 Linux 内核 PageCache 回收与内存碎片紧缩 |
 
@@ -129,7 +127,7 @@ LG 原厂 webOS 首页存在开机商业广告、滚动推荐横幅与后台遥�
 ```sh
 node --test tests/*.cjs
 python3 -m compileall -q tools scripts
-bash -n scripts/build.sh service/autostart.sh service/as-home.sh service/screensaver-as-system.sh service/optimize.sh
+bash -n scripts/build.sh service/autostart.sh service/screensaver-as-system.sh service/optimize.sh
 ```
 
 ---

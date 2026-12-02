@@ -17,6 +17,8 @@ test('optimize.sh strictly excludes prohibited system units', () => {
   assert.ok(!codeOnly.includes('sdx'), 'Must never target SDX (Settings UI dependency)');
   assert.ok(!codeOnly.includes('ss.gateway'), 'Must never target ss.gateway (DIAL casting dependency)');
   assert.ok(!codeOnly.includes('connman'), 'Must never interfere with ConnMan daemon');
+  assert.ok(!codeOnly.includes('alwaysready.service'), 'Must not stop alwaysready standby service');
+  assert.ok(!codeOnly.includes('com.webos.app.home'), 'Must not disable stock Home preload');
 });
 
 test('optimize.sh targets safe-tier debloat units and preload policy', () => {

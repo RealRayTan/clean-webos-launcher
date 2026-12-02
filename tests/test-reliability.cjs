@@ -69,7 +69,7 @@ test('native adapter reclaims abandoned socket but leaves live owner and lease i
       require: name => name === 'fs' ? storage : name === 'net' ? Object.assign({}, net, {
         createServer(fn) { adapter = net.createServer(fn); adapter.once('listening', listening); return adapter; }
       }) : {},
-      process: { on() {} }, setInterval: fn => intervals.push(fn)
+      process: { on() {} }, setInterval: fn => intervals.push(fn), setTimeout, clearTimeout
     });
     mod.exports.start(() => {}, () => {});
     await Promise.race([ready, new Promise((_, reject) => { const t = setTimeout(() => reject(new Error('no recovered listener')), 2000); t.unref(); })]);
@@ -78,7 +78,7 @@ test('native adapter reclaims abandoned socket but leaves live owner and lease i
     const second = { exports: {} }, otherIntervals = [];
     vm.runInNewContext(source, { module: second, __dirname: root,
       require: name => name === 'fs' ? storage : name === 'net' ? net : {},
-      process: { on() {} }, setInterval: fn => otherIntervals.push(fn)
+      process: { on() {} }, setInterval: fn => otherIntervals.push(fn), setTimeout, clearTimeout
     });
     second.exports.start(() => {}, () => {});
     await new Promise(resolve => setTimeout(resolve, 30)); otherIntervals.forEach(fn => fn());
@@ -98,6 +98,24 @@ m.call=unavailable;m.remote=remote;sys.modules['tv_control']=m
 sys.argv=[sys.argv[1],'off'];runpy.run_path(sys.argv[0],run_name='__main__')
 assert 'touch /var/lib/lg-c5-home/disabled' in commands[0]
 assert '/tmp/homeback-remote-ipc/lease' in commands[0]
+assert '40-gathin-as-home' in commands[0]
+`;
+  const result = spawnSync('python3', ['-c', python, root + '/tools/desktop_mode.py'], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('enable activates native helper-home and cleans legacy system-home mounts', () => {
+  const python = `import sys,types,runpy
+m=types.ModuleType('tv_control');commands=[]
+def unavailable(*a,**kw): raise RuntimeError('unavailable')
+def remote(cmd):
+ commands.append(cmd); return types.SimpleNamespace(returncode=0,stderr=b'')
+m.call=unavailable;m.remote=remote;sys.modules['tv_control']=m
+sys.argv=[sys.argv[1],'on'];runpy.run_path(sys.argv[0],run_name='__main__')
+assert 'touch /var/lib/lg-c5-home/native-enabled' in commands[0]
+assert '60-lg-c5-home' in commands[0]
+assert '40-gathin-as-home' in commands[0]
+assert 'timed_ignore' in commands[0]
 `;
   const result = spawnSync('python3', ['-c', python, root + '/tools/desktop_mode.py'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
