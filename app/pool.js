@@ -66,15 +66,15 @@
 
   function createPreloadQueue() {
     var queue = [];
-    var running = false;
+    var activeTask = null;
     var paused = false;
 
     function processNext() {
-      if (paused || running || queue.length === 0) return;
+      if (paused || activeTask || queue.length === 0) return;
       var task = queue.shift();
       if (!task) return;
 
-      running = true;
+      activeTask = task;
       var img = task.pool ? task.pool.acquire(task.url) : new Image();
       if (!task.pool) {
         img.decoding = 'async';
@@ -82,7 +82,8 @@
       }
 
       var finish = function () {
-        running = false;
+        if (activeTask !== task) return;
+        activeTask = null;
         if (task.onDone) {
           try { task.onDone(task.url); } catch (e) {}
         }
@@ -109,7 +110,7 @@
           if (queue[i].url === url) return;
         }
         queue.push({ url: url, pool: pool, onDone: onDone });
-        if (!paused && !running) {
+        if (!paused && !activeTask) {
           processNext();
         }
       },
@@ -119,16 +120,16 @@
       resume: function () {
         if (!paused) return;
         paused = false;
-        if (!running && queue.length > 0) {
+        if (!activeTask && queue.length > 0) {
           processNext();
         }
       },
       clear: function () {
         queue = [];
-        running = false;
+        if (activeTask) activeTask.onDone = null;
       },
       isBusy: function () {
-        return running || queue.length > 0;
+        return !!activeTask || queue.length > 0;
       },
       pendingCount: function () {
         return queue.length;

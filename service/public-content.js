@@ -77,7 +77,7 @@ function socksConnect(proxy, host, port) {
 }
 function proxyAgent(port) {
   if (proxyCache.agents[port]) return proxyCache.agents[port];
-  var agent = new https.Agent({ keepAlive: false });
+  var agent = new https.Agent({ keepAlive: true, maxSockets: 6 });
   agent.createConnection = function (options, callback) {
     var host = options.host || options.hostname;
     socksConnect(port, host, Number(options.port) || 443).then(function (socket) {
@@ -147,7 +147,14 @@ async function item(id, title, artwork, subtitle, sourceUrl, description) {
 }
 async function collect(rows, transform, count) {
   var output = [];
-  for (var row of rows) { try { output.push(await transform(row)); } catch (error) {} if (output.length >= count) break; }
+  for (var i = 0; i < rows.length && output.length < count;) {
+    var batch = rows.slice(i, i + Math.min(4, count - output.length));
+    i += batch.length;
+    var settled = await Promise.allSettled(batch.map(transform));
+    for (var j = 0; j < settled.length; j++) {
+      if (settled[j].status === 'fulfilled') output.push(settled[j].value);
+    }
+  }
   return output;
 }
 async function bili() {
@@ -212,10 +219,13 @@ function normalize(title) { return title.normalize('NFKC').toLowerCase().replace
 async function netflix() {
   var text = (await request('https://www.netflix.com/tudum/top10/data/all-weeks-global.tsv', 6000000)).toString('utf8').replace(/^\uFEFF/, '');
   var lines = text.trim().split(/\r?\n/), headers = lines.shift().split('\t');
-  var rows = lines.map(function (line) { var cells = line.split('\t'), row = {}; headers.forEach(function (h, i) { row[h] = cells[i]; }); return row; });
-  var week = rows.reduce(function (max, row) { return row.week > max ? row.week : max; }, '');
+  var wi = headers.indexOf('week'), ci = headers.indexOf('category'), ti = headers.indexOf('show_title'), ri = headers.indexOf('weekly_rank');
+  var week = lines.reduce(function (max, line) { var w = line.split('\t', wi + 1)[wi] || ''; return w > max ? w : max; }, '');
   var seen = new Set();
-  rows = rows.filter(function (r) { if (r.week !== week || r.category !== 'TV (English)' || seen.has(r.show_title)) return false; seen.add(r.show_title); return true; }).sort(function (a, b) { return Number(a.weekly_rank) - Number(b.weekly_rank); });
+  var rows = lines.map(function (line) {
+    var cells = line.split('\t');
+    return (cells[wi] === week && cells[ci] === 'TV (English)') ? { show_title: cells[ti], weekly_rank: cells[ri] } : null;
+  }).filter(function (r) { if (!r || seen.has(r.show_title)) return false; seen.add(r.show_title); return true; }).sort(function (a, b) { return Number(a.weekly_rank) - Number(b.weekly_rank); });
   var output = await collect(rows.slice(0, 8), async function (r) {
     var matches = (await json('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(r.show_title))).map(function (x) { return x.show; }).filter(function (show) { return normalize(show.name) === normalize(r.show_title) && show.image; });
     var owned = matches.filter(function (show) { return show.webChannel && show.webChannel.name === 'Netflix'; });

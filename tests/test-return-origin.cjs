@@ -49,4 +49,12 @@ test('exit target follows launcher origin; explicit Home, sleep and stale replie
 
   const switchApp = scenario(); switchApp.show(desktop); switchApp.show(bili); switchApp.show('youtube.leanback.v4');
   assert.equal(switchApp.launches.length, 0);
+
+  const settings = scenario(); settings.show(desktop); settings.show(bili); settings.show('com.palm.app.settings');
+  assert.equal(settings.launches.length, 0);
+
+  const saver = scenario(); saver.show(desktop); saver.show(bili); saver.show('com.webos.app.screensaver');
+  assert.equal(saver.launches.length, 0);
+  saver.show(bili); saver.show(home); saver.power();
+  assert.deepEqual(saver.launches, ['return-from-app']);
 });

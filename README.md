@@ -50,15 +50,15 @@ LG 原厂 webOS 首页存在开机商业广告、滚动推荐横幅与后台遥�
 ### 5. OLED 主题与实时天气
 - **四套主题与动态冷岩**：支持自动、深色、冷岩浅色与 Pure OLED 纯黑。
 - **实时天气与日出日落**：本地气象数据驱动，支持根据日出日落时间自动切换深浅主题。
-- **可选 OLED 屏保替换**：如需替换原厂屏保，可单独使用 `tools/screensaver_mode.py`（默认保持原厂屏保，避免与无重启 `sam` 产生缓存冲突）。
+- **零目录覆盖保留原厂屏保**：彻底遵循 Route A 零系统目录挂载原则，保留原厂 `com.webos.app.screensaver`（含 3 分钟 OLED 防烧屏保护），不再通过 bind mount 覆写屏保目录。
 
 ---
 
 ## 界面展示
 
-| LG 原厂首页 (臃肿横幅) | 项目中文桌面 (冷岩浅色) | 系统屏保 (可选独立替换) |
-|---|---|---|
-| [![LG 原厂首页](docs/images/lg-home.png)](docs/images/lg-home.png) | [![中文桌面](docs/images/poster-home-1.5.3.png)](docs/images/poster-home-1.5.3.png) | [![系统屏保](docs/images/screensaver-1.5.3.png)](docs/images/screensaver-1.5.3.png) |
+| LG 原厂首页 (臃肿横幅) | 项目中文桌面 (冷岩浅色) |
+|---|---|
+| [![LG 原厂首页](docs/images/lg-home.png)](docs/images/lg-home.png) | [![中文桌面](docs/images/poster-home-1.5.3.png)](docs/images/poster-home-1.5.3.png) |
 
 ---
 
@@ -99,10 +99,6 @@ LG 原厂 webOS 首页存在开机商业广告、滚动推荐横幅与后台遥�
   ```sh
   .venv/bin/python tools/desktop_mode.py on
   ```
-- **可选：单独启用 / 恢复 OLED 纯黑屏保替换**：
-  ```sh
-  .venv/bin/python tools/screensaver_mode.py on   # 或 off
-  ```
 
 ---
 
@@ -127,7 +123,7 @@ LG 原厂 webOS 首页存在开机商业广告、滚动推荐横幅与后台遥�
 ```sh
 node --test tests/*.cjs
 python3 -m compileall -q tools scripts
-bash -n scripts/build.sh service/autostart.sh service/screensaver-as-system.sh service/optimize.sh
+bash -n scripts/build.sh service/autostart.sh service/optimize.sh
 ```
 
 ---

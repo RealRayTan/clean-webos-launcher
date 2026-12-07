@@ -103,3 +103,13 @@ test('long Back when already on desktop does not relaunch', () => {
   s.input(158, 1); s.advance(700); s.flush();
   assert.deepEqual(s.launched, []);
 });
+
+test('interleaved evdev Home release does not eat native long-press Home', () => {
+  const s = scenario();
+  s.native(1);
+  s.input(773, 1);
+  s.input(773, 0, 800);
+  s.native(0, 1);
+  s.flush();
+  assert.deepEqual(s.launched, ['com.webos.app.home']);
+});

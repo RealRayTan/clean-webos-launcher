@@ -51,9 +51,7 @@ exports.start = function (service, log, isSystemHome, customOptions) {
   var timer = null;
 
   function isSafeForeground(appId) {
-    if (!appId || appId === 'com.webos.app.screensaver') return true;
-    if (appId === 'com.gathin.tvhome' || appId === 'com.webos.app.home') return true;
-    return false;
+    return appId === 'com.webos.app.screensaver' || appId === 'com.gathin.tvhome' || appId === 'com.webos.app.home';
   }
 
   function checkIdleAndClean() {
@@ -61,7 +59,7 @@ exports.start = function (service, log, isSystemHome, customOptions) {
     if (now - lastInputTime < idleThresholdMs) return;
     if (now - lastCleanTime < cooldownMs) return;
 
-    service.call('luna://com.webos.service.applicationmanager/getForegroundAppInfo', {}, function (response) {
+    service.call('luna://com.webos.applicationManager/getForegroundAppInfo', {}, function (response) {
       var payload = response && response.payload;
       var currentApp = payload && payload.returnValue === true ? payload.appId : '';
       if (!isSafeForeground(currentApp)) {

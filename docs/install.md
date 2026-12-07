@@ -90,13 +90,7 @@ bash scripts/build.sh
 
 `off` 写入 `disabled` 标记、删除 `native-enabled` 与 `lease`、移除 `keybinds.json` 中的 `773` 绑定和自启钩子、恢复 `optimize.sh off` 并停止助手进程，使 HOME 键完全回归纯原厂行为；同时保留应用、root 与最近输入源设置。`on` 重新启用原生 Hook 与开机自启钩子。
 
-（可选）若需单独替换或恢复 LG 系统屏保：
-
-```sh
-.venv/bin/python tools/screensaver_mode.py on   # 或 off
-```
-
-> 注意：在 webOS 26 上由于开机自启阶段不能重启 `sam`，默认安装不再挂载系统屏保替换，保留原厂屏保以避免 `sam` 缓存类型为 `flutter` 而目录被替换为 `web` 的冲突。
+> 遵循 Route A 零系统目录挂载原则，本工具不再对系统屏保目录执行 bind mount 覆盖，保留原厂 `com.webos.app.screensaver`（升级时会自动卸载历史版本遗留的 `41-gathin-screensaver` 挂载）。
 
 ## 系统性能分析与可逆瘦身
 

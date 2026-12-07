@@ -39,15 +39,17 @@ test('frontend sources.css optimizes infinite animations and shadow rasterizatio
   assert.doesNotMatch(trendingCss, /\.cinema-card\.focus[^{]*\{[^}]*scale\(/, 'cinema-card.focus must not scale');
   assert.doesNotMatch(trendingCss, /\.cinema-card\.focus[^{]*\{[^}]*translateY\(/, 'cinema-card.focus must not float translateY');
 
-  // app.js must not inject inline scale transforms onto cinema cards
+  // app.js must not inject inline scale transforms onto cinema cards or depend on gsap
   const appJs = fs.readFileSync(path.join(rootDir, 'app', 'app.js'), 'utf8');
   assert.doesNotMatch(appJs, /cinemaCardNodes\[[^\]]*\][^{]*scale:/, 'app.js must not animate scale on cinemaCardNodes');
+  assert.doesNotMatch(appJs, /\bgsap\b/, 'app.js must not depend on GSAP');
 });
 
-test('frontend benchmark.js and pool.js load in index.html', () => {
+test('frontend benchmark.js and pool.js load without gsap.min.js', () => {
   const html = fs.readFileSync(path.join(rootDir, 'app', 'index.html'), 'utf8');
   assert.match(html, /<script src="benchmark\.js"><\/script>/, 'index.html must load benchmark.js');
   assert.match(html, /<script src="pool\.js"><\/script>/, 'index.html must load pool.js');
+  assert.doesNotMatch(html, /gsap\.min\.js/, 'index.html must not load gsap.min.js');
 
   const benchmarkCode = fs.readFileSync(path.join(rootDir, 'app', 'benchmark.js'), 'utf8');
   const context = { window: {}, console, location: { search: '' } };

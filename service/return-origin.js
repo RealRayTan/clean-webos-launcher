@@ -27,7 +27,7 @@ exports.start = function (service, launch, enabled, active, log) {
       return;
     }
     var nextApp = typeof data.appId === 'string' ? data.appId : '';
-    if (nextApp === foreground) return;
+    if (!nextApp || nextApp === 'com.webos.app.screensaver' || nextApp === foreground) return;
     var previous = foreground;
     foreground = nextApp;
     if (!enabled() || !active()) { cancel(); return; }
@@ -35,7 +35,7 @@ exports.start = function (service, launch, enabled, active, log) {
       cancel(); session = { app: foreground };
       log('return origin: desktop -> ' + foreground); return;
     }
-    if (session && previous === session.app && !contentApp(foreground)) {
+    if (session && previous === session.app && foreground === nativeHome) {
       var owner = session;
       owner.timer = setTimeout(function () { if (session === owner) cancel(); }, 1500);
       service.call('luna://com.webos.service.tvpower/power/getPowerState', {}, function (result) {

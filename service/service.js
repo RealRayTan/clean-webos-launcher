@@ -7,20 +7,26 @@ var APP = 'com.gathin.tvhome';
 var LOG = '/tmp/lg-c5-home.log';
 var disabled = '/var/lib/lg-c5-home/disabled';
 var lastLaunch = 0;
-var keyDown = 0, backDown = 0, backTimer = 0;
+var keyDown = { native: 0, evdev: 0 }, lastNative = 0, backDown = 0, backTimer = 0;
 var inputFiles = [];
 function target() { return APP; }
 
 function handleHome(code, value, source) {
   if (code !== 773 && code !== 102) return;
   log('home event ' + source + ' code=' + code + ' value=' + value);
-  if (keyDown && Date.now() - keyDown > 6000) keyDown = 0;
-  if (value === 1 && !keyDown) keyDown = Date.now();
-  if (value === 0 && keyDown) {
-    var duration = Date.now() - keyDown;
-    keyDown = 0;
+  var slot = source === 'native' ? 'native' : 'evdev';
+  if (slot === 'native') lastNative = Date.now();
+  else if (keyDown.native || Date.now() - lastNative < 10000) return;
+  if (keyDown[slot] && Date.now() - keyDown[slot] > 6000) keyDown[slot] = 0;
+  if (value === 1 && !keyDown[slot]) keyDown[slot] = Date.now();
+  if (value === 0 && keyDown[slot]) {
+    var duration = Date.now() - keyDown[slot];
+    keyDown[slot] = 0;
     if (duration < 650) {
-      setTimeout(function () { launch('home-tap-' + source); }, source === 'native' ? 0 : 40);
+      setTimeout(function () {
+        if (slot === 'evdev' && (keyDown.native || Date.now() - lastNative < 10000)) return;
+        launch('home-tap-' + source);
+      }, source === 'native' ? 0 : 40);
     } else if (source === 'native') {
       if (returnOrigin) returnOrigin.cancel();
       service.call('luna://com.webos.applicationManager/launch', { id: 'com.webos.app.home' }, function (result) {

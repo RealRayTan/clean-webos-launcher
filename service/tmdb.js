@@ -131,22 +131,24 @@ exports.create = function (options) {
         /^\/[A-Za-z0-9_-]+\.(?:jpg|png)$/.test(row.poster_path || '');
     }).slice(0, 12);
     var items = [];
-    for (var row of valid) {
-      var title = row[type === 'tv' ? 'name' : 'title'] || row[type === 'tv' ? 'original_name' : 'original_title'];
-      if (typeof title !== 'string' || !title.trim() || title.length > 400) continue;
-      var originalName = row[type === 'tv' ? 'original_name' : 'original_title'] || '';
-      var date = row[type === 'tv' ? 'first_air_date' : 'release_date'] || '';
-      var year = date.slice(0, 4);
-      var originalTitle = originalName ? (originalName + (year ? ' (' + year + ')' : '')) : '';
-      try {
-        var backdropImg = await catalogArtwork(row.backdrop_path);
-        var posterImg = await posterArtwork(row.poster_path);
+    for (var i = 0; i < valid.length && items.length < 8;) {
+      var batch = valid.slice(i, i + Math.min(4, 8 - items.length));
+      i += batch.length;
+      var settled = await Promise.allSettled(batch.map(async function (row) {
+        var title = row[type === 'tv' ? 'name' : 'title'] || row[type === 'tv' ? 'original_name' : 'original_title'];
+        if (typeof title !== 'string' || !title.trim() || title.length > 400) throw new Error('Invalid title');
+        var originalName = row[type === 'tv' ? 'original_name' : 'original_title'] || '';
+        var date = row[type === 'tv' ? 'first_air_date' : 'release_date'] || '';
+        var year = date.slice(0, 4);
+        var originalTitle = originalName ? (originalName + (year ? ' (' + year + ')' : '')) : '';
+        var art = await Promise.all([catalogArtwork(row.backdrop_path), posterArtwork(row.poster_path)]);
+        var backdropImg = art[0], posterImg = art[1];
         var scoreVal = Number(row.vote_average) || 0;
         var scoreStr = '★ ' + scoreVal.toFixed(1);
         var votes = Number(row.vote_count) || 0;
         var votesStr = votes > 1000 ? (votes / 1000).toFixed(1) + 'k人评' : (votes ? votes + '人评' : '');
         var genres = mapGenres(row.genre_ids);
-        items.push({
+        return {
           id: type + ':' + row.id,
           mediaType: type,
           title: title.trim(),
@@ -159,9 +161,9 @@ exports.create = function (options) {
           backdrop: backdropImg,
           poster: posterImg || backdropImg,
           sourceUrl: 'https://www.themoviedb.org/' + type + '/' + row.id
-        });
-      } catch (error) {}
-      if (items.length === 8) break;
+        };
+      }));
+      settled.forEach(function (res) { if (res.status === 'fulfilled') items.push(res.value); });
     }
     if (!items.length) throw failure('TMDB_NO_CONTENT', '暂无可用热门内容');
     return {
@@ -184,18 +186,25 @@ exports.create = function (options) {
     if (lists.every(function (result) { return result.status === 'rejected'; })) throw lists[0].reason;
     var mixed = [];
     for (var i = 0; i < Math.max(rows[0].length, rows[1].length); i++) { if (rows[0][i]) mixed.push(rows[0][i]); if (rows[1][i]) mixed.push(rows[1][i]); }
-    var seen = new Set(), items = [];
+    var seen = new Set(), deduped = [];
     for (var entry of mixed) {
-      var row = entry.value, id = entry.type + ':' + row.id;
+      var id = entry.type + ':' + entry.value.id;
       if (seen.has(id)) continue;
       seen.add(id);
-      var title = row[entry.type === 'tv' ? 'name' : 'title'] || row[entry.type === 'tv' ? 'original_name' : 'original_title'];
+      var title = entry.value[entry.type === 'tv' ? 'name' : 'title'] || entry.value[entry.type === 'tv' ? 'original_name' : 'original_title'];
       if (typeof title !== 'string' || !title.trim() || title.length > 400) continue;
-      try {
+      deduped.push({ entry: entry, id: id, title: title.trim() });
+    }
+    var items = [];
+    for (var k = 0; k < deduped.length && items.length < 8;) {
+      var batch = deduped.slice(k, k + Math.min(4, 8 - items.length));
+      k += batch.length;
+      var settled = await Promise.allSettled(batch.map(async function (entryItem) {
+        var row = entryItem.entry.value;
         var artwork = await catalogArtwork(row.backdrop_path);
-        items.push({ id: id, title: title.trim(), image: artwork, subtitle: platform.label + ' · ' + settings.region + '片库精选', sourceUrl: 'https://www.themoviedb.org/' + entry.type + '/' + row.id, description: clean(row.overview), credits: CREDITS });
-      } catch (error) {}
-      if (items.length === 8) break;
+        return { id: entryItem.id, title: entryItem.title, image: artwork, subtitle: platform.label + ' · ' + settings.region + '片库精选', sourceUrl: 'https://www.themoviedb.org/' + entryItem.entry.type + '/' + row.id, description: clean(row.overview), credits: CREDITS };
+      }));
+      settled.forEach(function (res) { if (res.status === 'fulfilled') items.push(res.value); });
     }
     if (!items.length) throw failure('TMDB_NO_CONTENT', '所选地区暂无可用封面');
     return { items: items, sourcePeriod: null, credits: CREDITS, sourceLabel: platform.label + ' · 片库精选', region: settings.region, language: settings.language };

@@ -367,15 +367,6 @@
     cinemaGenre.textContent = item.genre || '影视档案';
     cinemaDate.textContent = item.releaseDate || '';
     cinemaDesc.textContent = item.overview || '暂无剧情简介。';
-
-    var useGSAP = typeof window !== 'undefined' && window.gsap && (!motionQuery || !motionQuery.matches) && !skipAnimation;
-    if (useGSAP) {
-      var metaItems = [cinemaScore, cinemaGenre, cinemaDate, cinemaTitle, cinemaOrigin, cinemaDesc];
-      gsap.fromTo(metaItems,
-        { opacity: 0.4 },
-        { opacity: 1, duration: 0.2, ease: 'power2.out', overwrite: 'auto' }
-      );
-    }
     setCinemaBackdrop(item.backdrop, skipAnimation);
   }
 
@@ -448,14 +439,6 @@
     cinemaIndex = 0;
     renderCinemaShelf(true);
     updateCinemaTopFocus();
-
-    var useGSAP = typeof window !== 'undefined' && window.gsap && (!motionQuery || !motionQuery.matches);
-    if (useGSAP) {
-      gsap.fromTo(cinemaTrack,
-        { opacity: 0.2 },
-        { opacity: 1, duration: 0.2, ease: 'power2.out' }
-      );
-    }
   }
 
   function openCinema() {
@@ -465,48 +448,19 @@
     cinemaView.hidden = false;
     renderCinemaShelf(true);
     updateZones();
-
-    var useGSAP = typeof window !== 'undefined' && window.gsap && (!motionQuery || !motionQuery.matches);
-    if (useGSAP) {
+    requestAnimationFrame(function () {
       cinemaView.classList.add('is-visible');
-      var topEl = cinemaView.querySelector('.cinema-top');
-      var stageEl = cinemaView.querySelector('.cinema-stage');
-      var shelfEl = cinemaView.querySelector('.cinema-shelf');
-      gsap.killTweensOf([cinemaView, topEl, stageEl, shelfEl]);
-      gsap.fromTo(cinemaView, { opacity: 0 }, { opacity: 1, duration: 0.26, ease: 'power2.out' });
-      if (topEl) gsap.fromTo(topEl, { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.3, delay: 0.03, ease: 'power2.out' });
-      if (stageEl) gsap.fromTo(stageEl, { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.32, delay: 0.05, ease: 'power2.out' });
-      if (shelfEl) gsap.fromTo(shelfEl, { opacity: 0, y: 15 }, { opacity: 1, y: 0, duration: 0.32, delay: 0.07, ease: 'power2.out' });
-    } else {
-      requestAnimationFrame(function () {
-        cinemaView.classList.add('is-visible');
-      });
-    }
+    });
   }
 
   function closeCinema() {
     clearTimeout(cinemaDebounceTimer);
     preloadQueue.clear();
     cinemaMediaPool.pruneNonVisible([]);
-    var useGSAP = typeof window !== 'undefined' && window.gsap && (!motionQuery || !motionQuery.matches);
-    if (useGSAP) {
-      gsap.killTweensOf([cinemaView, cinemaTrack]);
-      gsap.to(cinemaView, {
-        opacity: 0,
-        scale: 0.98,
-        duration: 0.22,
-        ease: 'power2.in',
-        onComplete: function () {
-          cinemaView.classList.remove('is-visible');
-          if (zone !== 'cinema') cinemaView.hidden = true;
-        }
-      });
-    } else {
-      cinemaView.classList.remove('is-visible');
-      setTimeout(function () {
-        if (zone !== 'cinema') cinemaView.hidden = true;
-      }, 280);
-    }
+    cinemaView.classList.remove('is-visible');
+    setTimeout(function () {
+      if (zone !== 'cinema') cinemaView.hidden = true;
+    }, 280);
     zone = 'top-right';
     topRightIndex = 0;
     updateZones();

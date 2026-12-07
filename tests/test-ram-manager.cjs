@@ -58,7 +58,7 @@ test('idle daemon checks foreground and skips non-desktop apps', (t, done) => {
   const service = {
     register() {},
     call(uri, args, fn) {
-      if (uri.includes('getForegroundAppInfo')) {
+      if (uri === 'luna://com.webos.applicationManager/getForegroundAppInfo') {
         fgQueryCount++;
         fn({ payload: { returnValue: true, appId: currentFg } });
       }
@@ -83,6 +83,9 @@ test('idle daemon checks foreground and skips non-desktop apps', (t, done) => {
 
     setTimeout(() => {
       assert.ok(logs.some(l => l.includes('triggering idle auto-clean')), 'must trigger clean on screensaver');
+      currentFg = '';
+      mgr.checkIdleAndClean();
+      assert.ok(logs.some(l => l.includes('skip idle clean (foreground: unknown)')), 'empty foreground must be skipped');
       mgr.stop();
       done();
     }, 50);

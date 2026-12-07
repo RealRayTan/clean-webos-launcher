@@ -18,7 +18,7 @@ exports.start = function (service, fs, launch, log, enabled) {
   }
 
   function isPhysicalInput(id) {
-    return /^com\.webos\.app\.(hdmi[1-4]|livetv)$/.test(id);
+    return /^com\.webos\.app\.hdmi[1-4]$/.test(id);
   }
 
   function remember(id) {
@@ -77,7 +77,7 @@ exports.start = function (service, fs, launch, log, enabled) {
     if (!id || id === 'com.webos.app.screensaver') return;
     if (isPhysicalInput(saved) && id === 'com.webos.app.home') return;
     foreground = id;
-    if (phase === 'active') remember(foreground);
+    if (phase === 'active' || phase === 'failed') remember(foreground);
   }
 
   function connectResume() {

@@ -95,3 +95,29 @@ test('an already opened content app is not interrupted by desktop restoration', 
   const s = scenario('com.gathin.tvhome', 'com.biliwebos.app');
   assert.equal(s.launches.length, 0); assert.equal(s.saved(), 'com.biliwebos.app');
 });
+
+test('livetv is not treated as physical HDMI input and failed restore still tracks foreground', () => {
+  const s = scenario('com.webos.app.livetv', 'com.webos.app.home');
+  assert.equal(s.saved(), 'com.webos.app.home');
+
+  let tick, sub, attempts = 0;
+  const mod = { exports: {} };
+  let stored = 'com.gathin.tvhome';
+  const disk = { readFileSync: () => JSON.stringify({ appId: stored }), writeFileSync: (_, d) => { stored = JSON.parse(d).appId; }, renameSync() {} };
+  const svc = {
+    subscribe: () => ({ on(_, cb) { sub = cb; } }),
+    call(uri, args, cb) {
+      if (uri.includes('getPowerState')) cb({ payload: { returnValue: true, state: 'Active' } });
+      else { attempts++; cb({ payload: { returnValue: false } }); }
+    }
+  };
+  vm.runInNewContext(fs.readFileSync('service/resume-state.js', 'utf8'), {
+    exports: mod.exports, setInterval: fn => { tick = fn; }, setTimeout: () => 1, clearTimeout() {}
+  });
+  const st = mod.exports.start(svc, disk, (_, done) => done(false), () => {}, () => true);
+  tick(); tick(); tick();
+  assert.equal(attempts, 3);
+  assert.equal(st().phase, 'failed');
+  sub({ payload: { returnValue: true, appId: 'com.webos.app.hdmi4' } });
+  assert.equal(stored, 'com.webos.app.hdmi4');
+});

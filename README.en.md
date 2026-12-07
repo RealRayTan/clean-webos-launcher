@@ -50,15 +50,15 @@ LG stock webOS home features commercial promos, rotating banners, and background
 ### 5. Tailored OLED Aesthetics and Live Weather
 - **Four Distinct Themes**: Features Auto, Dark, Cold-stone Light, and Pure OLED Black.
 - **Live Local Weather**: Reads local weather conditions and dynamically matches theme transitions to sunset and sunrise times.
-- **Optional Screen Saver Replacement**: Keeps the stock screen saver by default to avoid `sam` cache mismatch; `tools/screensaver_mode.py` remains available separately if desired.
+- **Stock Screen Saver Preserved**: Follows Route A with zero system directory mounts, keeping the stock `com.webos.app.screensaver` (and its 3-minute OLED burn-in protection) untouched.
 
 ---
 
 ## Interface Preview
 
-| LG Stock Home (Vendor Clutter) | Custom Desktop (Cold-stone Light) | Pure Black Screen Saver (Optional) |
-|---|---|---|
-| [![LG stock home](docs/images/lg-home.png)](docs/images/lg-home.png) | [![Custom desktop](docs/images/poster-home-1.5.3.png)](docs/images/poster-home-1.5.3.png) | [![Screen saver](docs/images/screensaver-1.5.3.png)](docs/images/screensaver-1.5.3.png) |
+| LG Stock Home (Vendor Clutter) | Custom Desktop (Cold-stone Light) |
+|---|---|
+| [![LG stock home](docs/images/lg-home.png)](docs/images/lg-home.png) | [![Custom desktop](docs/images/poster-home-1.5.3.png)](docs/images/poster-home-1.5.3.png) |
 
 ---
 
@@ -99,10 +99,6 @@ The installer enables the native hook immediately without requiring a reboot. Pr
   ```sh
   .venv/bin/python tools/desktop_mode.py on
   ```
-- **Optional: enable/restore OLED screen saver replacement independently**:
-  ```sh
-  .venv/bin/python tools/screensaver_mode.py on   # or off
-  ```
 
 ---
 
@@ -127,7 +123,7 @@ Run local checks on your computer without connecting to the TV:
 ```sh
 node --test tests/*.cjs
 python3 -m compileall -q tools scripts
-bash -n scripts/build.sh service/autostart.sh service/screensaver-as-system.sh service/optimize.sh
+bash -n scripts/build.sh service/autostart.sh service/optimize.sh
 ```
 
 ---

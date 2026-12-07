@@ -125,3 +125,41 @@ test('PreloadQueue pause halts processing until resume is called', async () => {
   assert.deepEqual(completed, ['p1.jpg', 'p2.jpg']);
   assert.equal(queue.isBusy(), false);
 });
+
+test('PreloadQueue.clear discards stale in-flight decode and preserves single-task concurrency', async () => {
+  const resolvers = {};
+  class DeferredImage {
+    constructor() { this._src = ''; }
+    get src() { return this._src; }
+    set src(val) { this._src = val; }
+    decode() {
+      return new Promise(resolve => { resolvers[this._src] = resolve; });
+    }
+  }
+  const context = {
+    window: {}, Image: DeferredImage, setTimeout: global.setTimeout, clearTimeout: global.clearTimeout,
+    Date: global.Date, console: { log: () => {}, error: () => {} }
+  };
+  context.window = context;
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(rootDir, 'app', 'pool.js'), 'utf8'), context);
+
+  const queue = context.PreloadQueue.create();
+  const done = [];
+  queue.enqueue('old.jpg', null, url => done.push(url));
+  queue.clear();
+  queue.enqueue('new1.jpg', null, url => done.push(url));
+  queue.enqueue('new2.jpg', null, url => done.push(url));
+
+  resolvers['old.jpg']();
+  await new Promise(r => setTimeout(r, 30));
+  assert.deepEqual(done, []);
+  assert.equal(resolvers['new2.jpg'], undefined, 'new2 must not decode concurrently before new1 finishes');
+
+  resolvers['new1.jpg']();
+  await new Promise(r => setTimeout(r, 30));
+  resolvers['new2.jpg']();
+  await new Promise(r => setTimeout(r, 30));
+  assert.deepEqual(done, ['new1.jpg', 'new2.jpg']);
+  assert.equal(queue.isBusy(), false);
+});
