@@ -9,41 +9,13 @@
   var clockEl = $('clock'), dateEl = $('date'), captionTitle = $('captionTitle'), captionText = $('captionText');
   var ambientStageEl = $('ambientStage'), ambientEmblemEl = $('ambientEmblem'), ambientKickerEl = $('ambientKicker');
   var ambientTitleEl = $('ambientTitle'), ambientDescEl = $('ambientDesc'), ambientPillsEl = $('ambientPills');
+  var albumWallEl = $('albumWall'), albumGridEl = $('albumGrid'), albumMetaTitleEl = $('albumMetaTitle'), albumMetaSubEl = $('albumMetaSub');
   var weatherIconEl = $('weatherIcon'), weatherTempEl = $('weatherTemp'), weatherDescEl = $('weatherDesc');
-  var trendingBtnEl = $('trendingBtn'), weatherEl = $('weather'), themeBtnEl = $('theme');
+  var weatherEl = $('weather'), themeBtnEl = $('theme');
   var toastEl = $('toast'), dialogTitleEl = $('dialog-title'), closeBtnEl = $('close'), vpnLabelEl = $('vpnLabel');
   var currentWeather = (typeof window !== 'undefined' && window.TVWeather) ? TVWeather.getCache() : null;
-  var cinemaView = $('cinemaView');
-  var cinemaLayers = [$('cinemaLayerA'), $('cinemaLayerB')], cinemaBgs = [$('cinemaBgA'), $('cinemaBgB')];
-  var cinemaBackBtn = $('cinemaBack'), cinemaTabMovie = $('cinemaTabMovie'), cinemaTabTv = $('cinemaTabTv');
-  var cinemaTitle = $('cinemaTitle'), cinemaOrigin = $('cinemaOrigin'), cinemaScore = $('cinemaScore');
-  var cinemaGenre = $('cinemaGenre'), cinemaDate = $('cinemaDate'), cinemaDesc = $('cinemaDesc');
-  var cinemaStatusText = $('cinemaStatusText'), cinemaTrack = $('cinemaTrack');
-  var cinemaTab = 'movie', cinemaIndex = 0, prevCinemaIndex = -1, cinemaFocus = 'shelf', cinemaTopIndex = 1;
-  var cinemaFrontIndex = 0, cinemaFrontImage = '', cinemaRequestId = 0, cinemaHideTimer = 0;
-  var cinemaCardsData = [], cinemaCardNodes = [], lastCinemaShelfSig = '', lastCinemaTopState = '';
-  var cinemaDebounceTimer = 0;
   var homeCoverPool = (typeof window !== 'undefined' && window.ImagePool) ? window.ImagePool.create(8) : { acquire: function () {}, decode: function () { return Promise.resolve(null); }, has: function () { return false; }, pruneNonVisible: function () {} };
-  var cinemaMediaPool = (typeof window !== 'undefined' && window.ImagePool) ? window.ImagePool.create(10) : { acquire: function () {}, decode: function () { return Promise.resolve(null); }, has: function () { return false; }, pruneNonVisible: function () {} };
   var preloadQueue = (typeof window !== 'undefined' && window.PreloadQueue) ? window.PreloadQueue.create() : { enqueue: function () {}, pause: function () {}, resume: function () {}, clear: function () {} };
-  if (cinemaBgs[0]) cinemaBgs[0].decoding = 'async';
-  if (cinemaBgs[1]) cinemaBgs[1].decoding = 'async';
-  var FALLBACK_TRENDING = {
-    movie: [
-      { id: 'm1', title: '沙丘 2', originalTitle: 'Dune: Part Two (2024)', score: '★ 8.8', votes: '12.4k人评', releaseDate: '2024-03-01', genre: '科幻 · 冒险 · 剧情', overview: '保罗·厄崔迪携手契妮和弗雷曼人，对摧毁其家族的阴谋者展开残酷复仇。', backdrop: 'assets/valley.jpg', poster: 'assets/valley.jpg' },
-      { id: 'm2', title: '奥本海默', originalTitle: 'Oppenheimer (2023)', score: '★ 8.3', votes: '16.2k人评', releaseDate: '2023-07-21', genre: '传记 · 剧情 · 历史', overview: '聚焦罗伯特·奥本海默主导曼哈顿计划研发首枚核武器的历程。', backdrop: 'assets/peaks.jpg', poster: 'assets/peaks.jpg' },
-      { id: 'm3', title: '蜘蛛侠：纵横宇宙', originalTitle: 'Spider-Man: Across the Spider-Verse (2023)', score: '★ 8.6', votes: '14.1k人评', releaseDate: '2023-06-02', genre: '动画 · 动作 · 奇幻', overview: '迈尔斯穿越多元宇宙，与蜘蛛格温和蜘蛛联盟共同面对前所未有的宿敌。', backdrop: 'assets/valley.jpg', poster: 'assets/valley.jpg' },
-      { id: 'm4', title: '异形：夺命舰', originalTitle: 'Alien: Romulus (2024)', score: '★ 7.9', votes: '8.5k人评', releaseDate: '2024-08-16', genre: '科幻 · 惊悚 · 恐怖', overview: '太空殖民者在探索废弃空间站时，意外唤醒了宇宙中最可怕的外星生命体。', backdrop: 'assets/peaks.jpg', poster: 'assets/peaks.jpg' },
-      { id: 'm5', title: '周处除三害', originalTitle: 'The Pig, the Snake and the Pigeon (2023)', score: '★ 8.1', votes: '9.8k人评', releaseDate: '2023-10-06', genre: '动作 · 犯罪 · 剧情', overview: '通缉重犯陈桂林得知自己身患绝症后，决心查明并铲除排名前两位的罪犯。', backdrop: 'assets/valley.jpg', poster: 'assets/valley.jpg' }
-    ],
-    tv: [
-      { id: 't1', title: '人生切割术', originalTitle: 'Severance (2022)', score: '★ 8.7', votes: '11.2k人评', releaseDate: '2022-02-18', genre: '悬疑 · 科幻 · 惊悚', overview: '卢蒙公司员工通过手术将工作与非工作记忆彻底分割。', backdrop: 'assets/valley.jpg', poster: 'assets/valley.jpg' },
-      { id: 't2', title: '最后生还者', originalTitle: 'The Last of Us (2023)', score: '★ 8.8', votes: '18.6k人评', releaseDate: '2023-01-15', genre: '末日 · 剧情 · 动作', overview: '乔尔护送拥有免疫抗体的少女艾莉横跨沦陷残酷的美国废土。', backdrop: 'assets/peaks.jpg', poster: 'assets/peaks.jpg' },
-      { id: 't3', title: '鬼灭之刃：柱训练篇', originalTitle: 'Demon Slayer: Hashira Training Arc (2024)', score: '★ 8.9', votes: '15.0k人评', releaseDate: '2024-05-12', genre: '动画 · 动作 · 热血', overview: '为迎战鬼舞辻无惨与即将爆发的终极决战，灶门炭治郎与九柱开启终极特训。', backdrop: 'assets/valley.jpg', poster: 'assets/valley.jpg' },
-      { id: 't4', title: '辐射', originalTitle: 'Fallout (2024)', score: '★ 8.4', votes: '13.7k人评', releaseDate: '2024-04-10', genre: '科幻 · 动作 · 冒险', overview: '核战两百年后，生活在豪华地下避难所的纯真居民被迫重返地表废土拯救父亲。', backdrop: 'assets/peaks.jpg', poster: 'assets/peaks.jpg' },
-      { id: 't5', title: '三体', originalTitle: '3 Body Problem (2024)', score: '★ 7.5', votes: '10.9k人评', releaseDate: '2024-03-21', genre: '科幻 · 悬疑 · 剧情', overview: '面对违背现代物理定律的超自然异象，科学家们逐步揭开地外文明入侵危机。', backdrop: 'assets/valley.jpg', poster: 'assets/valley.jpg' }
-    ]
-  };
   var focusLine = null;
   var KEY = 'tvhome.tiles.v1';
   var computer = CONFIG.computerInput || 'com.webos.app.hdmi4';
@@ -71,7 +43,8 @@
   };
   var contentHints = {
     'com.biliwebos.app': '正在读取公开热门',
-    'youtube.leanback.v4': '正在读取 NASA 频道',
+    'youtube.leanback.v4': '正在读取精选频道',
+    'spotify-beehive': '正在读取全球热门专辑榜',
     netflix: '正在读取 Netflix 周榜',
     'com.apple.appletv': '正在读取 Apple TV 片单',
     amazon: '正在读取 Prime Video 片单'
@@ -140,7 +113,7 @@
   var frontIndex = 0, frontImage = '', coverKey = '', pending = null, fadeTimer = 0, requestId = 0;
   var rowNodes = [], coverDebounceTimer = 0, preloadResumeTimer = 0, carouselTimer = 0, subIndex = 0;
   var COVER_FADE_MS = 600, COVER_DEBOUNCE_MS = 240, PRELOAD_RESUME_MS = 650;
-  var lastAmbientKey = '';
+  var lastAmbientKey = '', lastAlbumWallSig = '', albumTileNodes = [];
   var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   var dialogType = '', returnZone = 'list', loadingApps = false, lastLaunch = 0, toastTimer;
   var okDown = false, okTarget = null, orderDraft = null, movingId = null;
@@ -326,16 +299,14 @@
     for (var i = 0; i < panelButtons.length; i++) {
       panelButtons[i].classList.toggle('focus', zone === 'panel' && i === menuIndex);
     }
-    if (trendingBtnEl) trendingBtnEl.classList.toggle('focus', zone === 'top-right' && topRightIndex === 0);
-    if (weatherEl) weatherEl.classList.toggle('focus', zone === 'top-right' && topRightIndex === 1);
-    if (themeBtnEl) themeBtnEl.classList.toggle('focus', zone === 'top-right' && topRightIndex === 2);
+    if (weatherEl) weatherEl.classList.toggle('focus', zone === 'top-right' && topRightIndex === 0);
+    if (themeBtnEl) themeBtnEl.classList.toggle('focus', zone === 'top-right' && topRightIndex === 1);
   }
   function openPanel() { zone = 'panel'; menuIndex = 0; updateZones(); refreshVpn(false); }
   function closePanel() { zone = 'menu'; updateZones(); }
   function act(action) {
     zone = 'menu'; updateZones();
     if (action === 'all') { openDialog('all'); refreshApps(false); }
-    else if (action === 'trending') openCinema();
     else if (action === 'inputs') openDialog('inputs');
     else if (action === 'settings') openDialog('settings');
     else if (action === 'clean-ram') {
@@ -358,229 +329,6 @@
       zone = 'list'; updateZones();
     }
   }
-
-  function cinemaKeepUrls() {
-    var keep = [];
-    if (cinemaFrontImage) keep.push(cinemaFrontImage);
-    var deltas = [0, -1, 1, 2];
-    for (var i = 0; i < deltas.length; i++) {
-      var it = cinemaCardsData[cinemaIndex + deltas[i]];
-      if (!it) continue;
-      if (it.backdrop) keep.push(it.backdrop);
-      if (it.poster) keep.push(it.poster);
-    }
-    return keep;
-  }
-
-  function setCinemaBackdrop(src, skipAnimation) {
-    if (!src) return;
-    if (src === cinemaFrontImage && cinemaLayers[cinemaFrontIndex].classList.contains('is-visible')) return;
-
-    var reqId = ++cinemaRequestId;
-    var nextIndex = 1 - cinemaFrontIndex;
-    var nextLayer = cinemaLayers[nextIndex];
-    var nextBg = cinemaBgs[nextIndex];
-    var prevLayer = cinemaLayers[cinemaFrontIndex];
-
-    function applyFade() {
-      if (reqId !== cinemaRequestId || zone !== 'cinema') return;
-      if (nextBg.getAttribute('src') !== src) nextBg.src = src;
-      nextLayer.classList.add('is-visible');
-      prevLayer.classList.remove('is-visible');
-      cinemaFrontIndex = nextIndex;
-      cinemaFrontImage = src;
-      cinemaMediaPool.pruneNonVisible(cinemaKeepUrls());
-    }
-
-    if (skipAnimation) {
-      cinemaMediaPool.acquire(src);
-      applyFade();
-    } else if (typeof cinemaMediaPool.decode === 'function') {
-      cinemaMediaPool.decode(src).then(applyFade, applyFade);
-    } else {
-      var img = cinemaMediaPool.acquire(src);
-      if (img && img.decode) img.decode().then(applyFade).catch(applyFade);
-      else applyFade();
-    }
-  }
-
-  function updateCinemaTopFocus() {
-    var topState = cinemaFocus + '|' + cinemaTopIndex + '|' + cinemaTab;
-    if (topState === lastCinemaTopState) return;
-    lastCinemaTopState = topState;
-    cinemaBackBtn.classList.toggle('focus', cinemaFocus === 'top' && cinemaTopIndex === 0);
-    cinemaTabMovie.classList.toggle('focus', cinemaFocus === 'top' && cinemaTopIndex === 1);
-    cinemaTabTv.classList.toggle('focus', cinemaFocus === 'top' && cinemaTopIndex === 2);
-    cinemaTabMovie.classList.toggle('active', cinemaTab === 'movie');
-    cinemaTabTv.classList.toggle('active', cinemaTab === 'tv');
-    cinemaTabMovie.setAttribute('aria-selected', String(cinemaTab === 'movie'));
-    cinemaTabTv.setAttribute('aria-selected', String(cinemaTab === 'tv'));
-  }
-
-  function preloadCinemaMedia() {
-    if (!cinemaCardsData || !cinemaCardsData.length) return;
-    var deltas = [1, -1, 2];
-    for (var i = 0; i < deltas.length; i++) {
-      var it = cinemaCardsData[cinemaIndex + deltas[i]];
-      if (!it) continue;
-      if (it.backdrop && !cinemaMediaPool.has(it.backdrop)) {
-        preloadQueue.enqueue(it.backdrop, cinemaMediaPool);
-      }
-      if (it.poster && !cinemaMediaPool.has(it.poster)) {
-        preloadQueue.enqueue(it.poster, cinemaMediaPool);
-      }
-    }
-  }
-
-  function updateCinemaStageContent(skipAnimation) {
-    var item = cinemaCardsData[cinemaIndex];
-    if (!item) return;
-    cinemaTitle.textContent = item.title;
-    cinemaOrigin.textContent = item.originalTitle ? '原名：' + item.originalTitle : '';
-    cinemaScore.textContent = item.score + (item.votes ? ' (' + item.votes + ')' : '');
-    cinemaGenre.textContent = item.genre || '影视档案';
-    cinemaDate.textContent = item.releaseDate || '';
-    cinemaDesc.textContent = item.overview || '暂无剧情简介。';
-    setCinemaBackdrop(item.backdrop, skipAnimation);
-    preloadCinemaMedia();
-  }
-
-  function setCinemaIndex(next, skipAnimation) {
-    if (!cinemaCardsData.length) return;
-    cinemaIndex = Math.max(0, Math.min(cinemaCardsData.length - 1, next));
-
-    // Centered windowing calculation:
-    // Viewport width 1728px, 140px width + 24px gap = 164px per item
-    var slotWidth = 164;
-    var visibleSlots = Math.floor(1728 / slotWidth);
-    var maxOffset = Math.max(0, cinemaCardsData.length - visibleSlots);
-    var targetOffset = Math.max(0, Math.min(cinemaIndex - 2, maxOffset));
-    var targetX = -(targetOffset * slotWidth);
-
-    cinemaTrack.style.transform = 'translate3d(' + targetX + 'px, 0, 0)';
-
-    if (prevCinemaIndex >= 0 && prevCinemaIndex < cinemaCardNodes.length && prevCinemaIndex !== cinemaIndex) {
-      cinemaCardNodes[prevCinemaIndex].classList.remove('focus');
-      cinemaCardNodes[prevCinemaIndex].setAttribute('aria-selected', 'false');
-    }
-    if (cinemaIndex >= 0 && cinemaIndex < cinemaCardNodes.length) {
-      cinemaCardNodes[cinemaIndex].classList.toggle('focus', cinemaFocus === 'shelf');
-      cinemaCardNodes[cinemaIndex].setAttribute('aria-selected', 'true');
-    }
-    prevCinemaIndex = cinemaIndex;
-
-    if (cinemaFocus === 'shelf') updateCinemaTopFocus();
-
-    clearTimeout(cinemaDebounceTimer);
-    preloadQueue.pause();
-    if (skipAnimation) {
-      updateCinemaStageContent(true);
-      preloadQueue.resume();
-    } else {
-      cinemaDebounceTimer = setTimeout(function () {
-        updateCinemaStageContent(false);
-        preloadQueue.resume();
-      }, 200);
-    }
-  }
-
-  function renderCinemaShelf(skipAnimation) {
-    var feed = window.PublicContent ? PublicContent.trending(cinemaTab) : { items: [], status: 'unavailable' };
-    var nextData = (feed.items && feed.items.length) ? feed.items : (FALLBACK_TRENDING[cinemaTab] || []);
-    if (feed.status === 'live') cinemaStatusText.textContent = 'TMDB 周趋势 · 电视离线缓存';
-    else if (feed.status === 'cached') cinemaStatusText.textContent = 'TMDB 周趋势 · 缓存副本';
-    else if (feed.status === 'unconfigured') cinemaStatusText.textContent = '未配置 TMDB · 显示精选离线片单';
-    else cinemaStatusText.textContent = '周趋势精选 · 电视离线缓存';
-
-    var sigParts = [cinemaTab, String(nextData.length)];
-    for (var s = 0; s < nextData.length; s++) {
-      sigParts.push(nextData[s].id + '|' + nextData[s].poster + '|' + nextData[s].backdrop);
-    }
-    var nextSig = sigParts.join(',');
-    cinemaCardsData = nextData;
-    if (nextSig === lastCinemaShelfSig && cinemaCardNodes.length === cinemaCardsData.length) {
-      if (skipAnimation) setCinemaIndex(cinemaIndex, true);
-      return;
-    }
-    lastCinemaShelfSig = nextSig;
-    prevCinemaIndex = -1;
-
-    cinemaTrack.innerHTML = '';
-    cinemaCardNodes = new Array(cinemaCardsData.length);
-    var frag = document.createDocumentFragment();
-    cinemaCardsData.forEach(function (item, i) {
-      var card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'cinema-card';
-      card.setAttribute('role', 'option');
-      card.setAttribute('aria-selected', 'false');
-      card.setAttribute('aria-label', item.title + '，' + item.score);
-      var img = document.createElement('img');
-      img.src = item.poster;
-      img.decoding = 'async';
-      img.alt = item.title;
-      card.appendChild(img);
-      card.addEventListener('click', function () {
-        cinemaFocus = 'shelf';
-        setCinemaIndex(i);
-      });
-      frag.appendChild(card);
-      cinemaCardNodes[i] = card;
-    });
-    cinemaTrack.appendChild(frag);
-    preloadCinemaMedia();
-    setCinemaIndex(cinemaIndex, skipAnimation);
-  }
-
-  function switchCinemaTab(tab) {
-    if (cinemaTab === tab) return;
-    cinemaTab = tab;
-    cinemaIndex = 0;
-    renderCinemaShelf(true);
-    updateCinemaTopFocus();
-  }
-
-  function openCinema() {
-    clearTimeout(cinemaHideTimer);
-    clearTimeout(carouselTimer);
-    zone = 'cinema';
-    cinemaFocus = 'shelf';
-    cinemaTopIndex = cinemaTab === 'movie' ? 1 : 2;
-    lastCinemaTopState = '';
-    scene.dataset.cinemaOpen = 'true';
-    cinemaView.hidden = false;
-    renderCinemaShelf(true);
-    updateZones();
-    requestAnimationFrame(function () {
-      cinemaView.classList.add('is-visible');
-    });
-  }
-
-  function closeCinema() {
-    clearTimeout(cinemaDebounceTimer);
-    clearTimeout(cinemaHideTimer);
-    cinemaRequestId++;
-    preloadQueue.clear();
-    cinemaMediaPool.pruneNonVisible([]);
-    cinemaFrontImage = '';
-    delete scene.dataset.cinemaOpen;
-    cinemaView.classList.remove('is-visible');
-    cinemaHideTimer = setTimeout(function () {
-      if (zone !== 'cinema') {
-        cinemaView.hidden = true;
-        if (cinemaBgs[0]) cinemaBgs[0].removeAttribute('src');
-        if (cinemaBgs[1]) cinemaBgs[1].removeAttribute('src');
-      }
-    }, 280);
-    zone = 'top-right';
-    topRightIndex = 0;
-    updateZones();
-    scheduleCarousel();
-  }
-
-  cinemaBackBtn.onclick = closeCinema;
-  cinemaTabMovie.onclick = function () { switchCinemaTab('movie'); };
-  cinemaTabTv.onclick = function () { switchCinemaTab('tv'); };
 
   function contentItemsFor(app) {
     if (!app || !window.PublicContent) return [];
@@ -667,17 +415,53 @@
       }
     }
   }
+  function renderAlbumWall(list, activeIdx) {
+    if (!albumWallEl || !albumGridEl || !list || !list.length) return;
+    var albums = list.slice(0, 6);
+    var sig = albums.map(function (it) { return it.id + '|' + it.image; }).join(',');
+    if (sig !== lastAlbumWallSig || albumTileNodes.length !== albums.length) {
+      lastAlbumWallSig = sig;
+      albumGridEl.innerHTML = '';
+      albumTileNodes = new Array(albums.length);
+      var frag = document.createDocumentFragment();
+      for (var i = 0; i < albums.length; i++) {
+        var tile = document.createElement('div');
+        tile.className = 'album-tile';
+        var img = document.createElement('img');
+        img.decoding = 'async';
+        img.src = albums[i].image;
+        img.alt = albums[i].title || '';
+        tile.appendChild(img);
+        var rank = document.createElement('span');
+        rank.className = 'album-rank';
+        rank.textContent = '#' + (i + 1);
+        tile.appendChild(rank);
+        frag.appendChild(tile);
+        albumTileNodes[i] = tile;
+      }
+      albumGridEl.appendChild(frag);
+    }
+    var featuredIdx = (activeIdx || 0) % albums.length;
+    for (var j = 0; j < albumTileNodes.length; j++) {
+      albumTileNodes[j].classList.toggle('is-featured', j === featuredIdx);
+    }
+    var featured = albums[featuredIdx];
+    if (albumMetaTitleEl && featured) albumMetaTitleEl.textContent = featured.title || '';
+    if (albumMetaSubEl && featured) albumMetaSubEl.textContent = featured.subtitle || featured.description || '全球热门专辑榜';
+  }
   function coverState() {
     var app = items[index] || { id: computer, name: '电脑', meta: 'HDMI 4', fallback: wallpaperSrc(), desc: '切换到电脑输入源' };
-    var item = contentFor(app);
-    var isAmbient = !item && useAmbientForEmpty();
-    var src = item && item.image ? item.image : (isAmbient ? '' : (app.fallback || wallpaperSrc()));
+    var allItems = contentItemsFor(app);
+    var isAlbumWall = app.id === 'spotify-beehive' && allItems.length > 0;
+    var item = allItems.length ? allItems[subIndex % allItems.length] : null;
+    var isAmbient = !isAlbumWall && !item && useAmbientForEmpty();
+    var src = item && item.image ? item.image : (isAmbient || isAlbumWall ? '' : (app.fallback || wallpaperSrc()));
     var title = item ? item.title : app.name + (app.meta ? ' · ' + app.meta : '');
     var text;
     if (item) text = item.description || item.subtitle || '';
     else if (app.id === computer) text = '切换到电脑输入源';
     else text = contentHints[app.id] || app.subtitle || '打开应用';
-    return { app: app, item: item, isAmbient: isAmbient, src: src, title: title, text: text };
+    return { app: app, item: item, allItems: allItems, albumIndex: subIndex, isAlbumWall: isAlbumWall, isAmbient: isAmbient, src: src, title: title, text: text };
   }
   function setCaption(title, text) {
     if (captionTitle.textContent === title && captionText.textContent === text) return;
@@ -730,7 +514,7 @@
   function updateCoverImmediate() {
     schedulePreload();
     var next = coverState();
-    var key = next.app.id + '|' + (next.isAmbient ? 'ambient' : next.src) + '|' + next.title + '|' + next.text;
+    var key = next.app.id + '|' + (next.isAlbumWall ? ('album:' + next.albumIndex + ':' + next.allItems.length) : (next.isAmbient ? 'ambient' : next.src)) + '|' + next.title + '|' + next.text;
     if (key === coverKey) return;
     coverKey = key;
     goTo(next);
@@ -829,6 +613,7 @@
       layers[frontIndex].style.zIndex = '1';
       requestAnimationFrame(function () {
         if (id !== requestId) return;
+        delete scene.dataset.stage;
         incoming.style.transition = ''; incoming.style.opacity = '';
         pending = { index: incomingIndex, image: cover.src, state: cover };
         incoming.classList.add('is-visible');
@@ -841,9 +626,16 @@
     setCaption(cover.title, cover.text);
     pending.image = cover.src; pending.state = cover;
     var id = ++requestId;
-    loadMedia(incomingIndex, cover, id, function (card, imgRef) { if (id !== requestId) return; markMedia(incoming, card, imgRef); });
+    loadMedia(incomingIndex, cover, id, function (card, imgRef) { if (id !== requestId) return; delete scene.dataset.stage; markMedia(incoming, card, imgRef); });
   }
   function goTo(cover) {
+    if (cover.isAlbumWall) {
+      clearTimeout(fadeTimer); fadeTimer = 0;
+      pending = null; ++requestId;
+      renderAlbumWall(cover.allItems, cover.albumIndex);
+      scene.dataset.stage = 'album-wall';
+      return;
+    }
     if (cover.isAmbient) {
       clearTimeout(fadeTimer); fadeTimer = 0;
       pending = null; ++requestId;
@@ -851,13 +643,13 @@
       scene.dataset.stage = 'ambient';
       return;
     }
-    delete scene.dataset.stage;
     if (pending) {
-      if (cover.src === pending.image) { setCaption(cover.title, cover.text); return; }
+      if (cover.src === pending.image) { delete scene.dataset.stage; setCaption(cover.title, cover.text); return; }
       if (cover.src === frontImage) {
         clearTimeout(fadeTimer); fadeTimer = 0;
         layers[pending.index].classList.remove('is-visible');
         pending = null; ++requestId;
+        delete scene.dataset.stage;
         document.body.dataset.media = layers[frontIndex].classList.contains('is-portrait') ? 'portrait' : 'landscape';
         setCaption(cover.title, cover.text); return;
       }
@@ -865,6 +657,7 @@
     }
     if (cover.src === frontImage) {
       ++requestId;
+      delete scene.dataset.stage;
       document.body.dataset.media = layers[frontIndex].classList.contains('is-portrait') ? 'portrait' : 'landscape';
       setCaption(cover.title, cover.text); return;
     }
@@ -1342,51 +1135,6 @@
 
   document.addEventListener('keydown', function (event) {
     var key = event.key || ({ 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 13: 'Enter', 27: 'Escape', 461: 'Escape', 83: 's', 77: 'm' })[event.keyCode] || '';
-    if (zone === 'cinema') {
-      if (key === 'Escape' || key === 'Backspace' || event.keyCode === 461 || event.keyCode === 27) {
-        event.preventDefault();
-        closeCinema();
-        return;
-      }
-      if (cinemaFocus === 'shelf') {
-        if (key === 'ArrowLeft') {
-          event.preventDefault();
-          setCinemaIndex(cinemaIndex - 1);
-        } else if (key === 'ArrowRight') {
-          event.preventDefault();
-          setCinemaIndex(cinemaIndex + 1);
-        } else if (key === 'ArrowUp') {
-          event.preventDefault();
-          cinemaFocus = 'top';
-          cinemaTopIndex = (cinemaTab === 'movie' ? 1 : 2);
-          updateCinemaTopFocus();
-          if (cinemaCardNodes[cinemaIndex]) cinemaCardNodes[cinemaIndex].classList.remove('focus');
-        } else if (key === 'Enter') {
-          event.preventDefault();
-        }
-      } else if (cinemaFocus === 'top') {
-        if (key === 'ArrowLeft') {
-          event.preventDefault();
-          cinemaTopIndex = Math.max(0, cinemaTopIndex - 1);
-          updateCinemaTopFocus();
-        } else if (key === 'ArrowRight') {
-          event.preventDefault();
-          cinemaTopIndex = Math.min(2, cinemaTopIndex + 1);
-          updateCinemaTopFocus();
-        } else if (key === 'ArrowDown') {
-          event.preventDefault();
-          cinemaFocus = 'shelf';
-          updateCinemaTopFocus();
-          setCinemaIndex(cinemaIndex);
-        } else if (key === 'Enter') {
-          event.preventDefault();
-          if (cinemaTopIndex === 0) closeCinema();
-          else if (cinemaTopIndex === 1) switchCinemaTab('movie');
-          else if (cinemaTopIndex === 2) switchCinemaTab('tv');
-        }
-      }
-      return;
-    }
     if (!overlay.hidden) {
       if (key.indexOf('Arrow') === 0) {
         event.preventDefault();
@@ -1424,7 +1172,7 @@
         updateZones();
       } else if (zone === 'top-right') {
         event.preventDefault();
-        topRightIndex = Math.min(2, topRightIndex + 1);
+        topRightIndex = Math.min(1, topRightIndex + 1);
         updateZones();
       }
     } else if (key === 'ArrowLeft') {
@@ -1444,9 +1192,8 @@
       else if (zone === 'menu') openPanel();
       else if (zone === 'panel') act(panelButtons[menuIndex].dataset.action);
       else if (zone === 'top-right') {
-        if (topRightIndex === 0) openCinema();
-        else if (topRightIndex === 1) openDialog('weather');
-        else if (topRightIndex === 2) themeBtnEl.click();
+        if (topRightIndex === 0) openDialog('weather');
+        else if (topRightIndex === 1) themeBtnEl.click();
       }
     } else if (key === 'Escape' || key === 'Backspace' || event.keyCode === 461 || event.keyCode === 27) {
       if (zone === 'panel') { event.preventDefault(); closePanel(); }
@@ -1465,10 +1212,8 @@
 
   function resume() {
     resetKeys(); clock();
-    if (zone === 'cinema') closeCinema();
     if (!overlay.hidden) closeDialog();
     homeCoverPool.pruneNonVisible([frontImage]);
-    cinemaMediaPool.pruneNonVisible([]);
     var wanted = state.lastFocus;
     items.forEach(function (item, i) { if (item.id === wanted) index = i; });
     updateList(); updateCover(); updateZones();
@@ -1489,7 +1234,6 @@
     if (document.hidden) {
       resetKeys(); vpnRequest++; clearTimeout(carouselTimer);
       homeCoverPool.pruneNonVisible([frontImage]);
-      cinemaMediaPool.pruneNonVisible([]);
     }
     else resume();
   });
@@ -1513,16 +1257,12 @@
     PublicContent.subscribe(function () {
       preloadCovers();
       updateCover();
-      if (zone === 'cinema') renderCinemaShelf();
     });
     PublicContent.start();
   }
   if (weatherEl) {
     weatherEl.style.cursor = 'pointer';
     weatherEl.onclick = function () { openDialog('weather'); };
-  }
-  if (trendingBtnEl) {
-    trendingBtnEl.onclick = openCinema;
   }
   setInterval(clock, 10000); setInterval(function () { refreshWeather(false); }, 30 * 60 * 1000);
 }());

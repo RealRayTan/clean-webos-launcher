@@ -11,11 +11,12 @@ var dataRevision = 1, lastAppsSig = '', lastConfigRevision = '', trendingLoaded 
 function bumpRevision() { dataRevision++; }
 var nativeSources = {
   'com.biliwebos.app': ['哔哩哔哩公开热门', bili],
-  'youtube.leanback.v4': ['YouTube · NASA 频道更新', youtube],
+  'youtube.leanback.v4': ['YouTube · 精选频道更新', youtube],
+  'spotify-beehive': ['Spotify · 全球热门专辑榜', spotify],
   netflix: ['Netflix 全球周榜 · 剧集', netflix],
   'com.apple.appletv': ['Apple TV 官方片单', apple]
 };
-var nativeActions = { 'com.biliwebos.app': '查看视频来源', 'youtube.leanback.v4': '查看视频来源', netflix: '查看榜单来源', 'com.apple.appletv': '查看官方介绍' };
+var nativeActions = { 'com.biliwebos.app': '查看视频来源', 'youtube.leanback.v4': '查看视频来源', 'spotify-beehive': '查看专辑榜单', netflix: '查看榜单来源', 'com.apple.appletv': '查看官方介绍' };
 var plexApps = { 'org.xbmc.kodi': true, 'com.beb.plxnative': true, 'tv.plyn.app': true };
 var definitions = {}, tmdb, plex;
 var proxyCache = { at: 0, port: 0, agents: {} };
@@ -96,7 +97,7 @@ function request(url, limit, headers, redirects) {
   return new Promise(function (resolve, reject) {
     var parsed;
     try { parsed = new URL(url); } catch (error) { reject(error); return; }
-    var allowed = ['bilibili.com', 'youtube.com', 'apple.com', 'netflix.com', 'tvmaze.com', 'hdslb.com', 'ytimg.com', 'api.themoviedb.org', 'image.tmdb.org'];
+    var allowed = ['bilibili.com', 'youtube.com', 'apple.com', 'netflix.com', 'tvmaze.com', 'hdslb.com', 'ytimg.com', 'api.themoviedb.org', 'image.tmdb.org', 'api.deezer.com', 'dzcdn.net'];
     if (parsed.protocol !== 'https:' || parsed.username || parsed.password || !allowed.some(function (host) { return parsed.hostname === host || parsed.hostname.endsWith('.' + host); })) return reject(new Error('Source not allowed'));
     if (headers && headers.Authorization && parsed.hostname !== 'api.themoviedb.org') return reject(new Error('Authentication host not allowed'));
     var proxy = proxyPort();
@@ -129,7 +130,7 @@ function image(url) {
 async function downloadImage(url) {
   url = url.replace(/^http:/, 'https:');
   var host = new URL(url).hostname;
-  if (!['hdslb.com', 'ytimg.com', 'apple.com', 'tvmaze.com', 'image.tmdb.org'].some(function (x) { return host === x || host.endsWith('.' + x); })) throw new Error('Image host not allowed');
+  if (!['hdslb.com', 'ytimg.com', 'apple.com', 'tvmaze.com', 'image.tmdb.org', 'dzcdn.net'].some(function (x) { return host === x || host.endsWith('.' + x); })) throw new Error('Image host not allowed');
   var name = crypto.createHash('sha256').update(url).digest('hex') + '.jpg', file = path.join(cacheDir, name);
   if (!fs.existsSync(file)) {
     var data = await request(url, 3000000);
@@ -167,20 +168,76 @@ async function bili() {
 }
 function xml(text) { return text.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, function (_, n) { return String.fromCodePoint(Number(n)); }).replace(/&#x([0-9a-f]+);/gi, function (_, n) { return String.fromCodePoint(parseInt(n, 16)); }); }
 async function youtube() {
-  var feed = (await request('https://www.youtube.com/feeds/videos.xml?channel_id=UCLA_DiR1FfKNvjuUpBHmylQ', 1000000)).toString('utf8');
-  var rows = feed.match(/<entry>[\s\S]*?<\/entry>/g) || [];
-  return { items: await collect(rows, async function (row) {
-    var id = row.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)[1];
-    var title = xml(row.match(/<title>([\s\S]*?)<\/title>/)[1]);
-    var artwork = xml(row.match(/<media:thumbnail[^>]+url="([^"]+)"/)[1]);
-    var summary = row.match(/<media:description[^>]*>([\s\S]*?)<\/media:description>/);
-    var line = summary ? xml(summary[1]).split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean)[0] || '' : '';
-    try {
-      return await item(id, title, 'https://i.ytimg.com/vi/' + id + '/maxresdefault.jpg', 'NASA · 公开频道更新', 'https://www.youtube.com/watch?v=' + id, line);
-    } catch (error) {
-      return item(id, title, artwork, 'NASA · 公开频道更新', 'https://www.youtube.com/watch?v=' + id, line);
+  var channels = [
+    { name: 'MKBHD', id: 'UCBJycsmduvYEL83R_U4JriQ' },
+    { name: 'Linus Tech Tips', id: 'UCXuqSBlHAE6Xw-yeJA0Tunw' },
+    { name: 'Veritasium', id: 'UCHnyfMqiRRG1u-2MsSQLbXA' },
+    { name: 'Kurzgesagt', id: 'UCsXVk37bltHxD1rDPwtNM8Q' },
+    { name: 'Netflix', id: 'UCWOA1ZGywLbqmigxE4Qlvuw' },
+    { name: 'National Geographic', id: 'UCpVm7bg6pXKo1Pr6k5kxG9A' }
+  ];
+  var feeds = await Promise.allSettled(channels.map(async function (ch) {
+    var feed = (await request('https://www.youtube.com/feeds/videos.xml?channel_id=' + ch.id, 1000000)).toString('utf8');
+    var rows = feed.match(/<entry>[\s\S]*?<\/entry>/g) || [];
+    var parsed = [];
+    for (var i = 0; i < rows.length && parsed.length < 2; i++) {
+      var row = rows[i];
+      var idM = row.match(/<yt:videoId>([^<]+)<\/yt:videoId>/);
+      var titleM = row.match(/<title>([\s\S]*?)<\/title>/);
+      var thumbM = row.match(/<media:thumbnail[^>]+url="([^"]+)"/);
+      var pubM = row.match(/<published>([^<]+)<\/published>/);
+      if (!idM || !titleM || !thumbM) continue;
+      var title = xml(titleM[1]).trim();
+      if (/live video|live high-definition|24\/7/i.test(title)) continue;
+      var summary = row.match(/<media:description[^>]*>([\s\S]*?)<\/media:description>/);
+      var line = summary ? xml(summary[1]).split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean)[0] || '' : '';
+      parsed.push({
+        id: idM[1],
+        title: title,
+        artwork: xml(thumbM[1]),
+        channel: ch.name,
+        published: pubM ? pubM[1] : '',
+        line: line
+      });
     }
-  }, 5) };
+    return parsed;
+  }));
+  var firstPick = [], secondPick = [];
+  feeds.forEach(function (res) {
+    if (res.status !== 'fulfilled' || !res.value.length) return;
+    firstPick.push(res.value[0]);
+    if (res.value[1]) secondPick.push(res.value[1]);
+  });
+  firstPick.sort(function (a, b) { return b.published.localeCompare(a.published); });
+  secondPick.sort(function (a, b) { return b.published.localeCompare(a.published); });
+  var ordered = firstPick.concat(secondPick);
+  if (!ordered.length) throw new Error('YouTube feeds unavailable');
+  return { items: await collect(ordered, async function (entry) {
+    var dateTag = entry.published ? entry.published.slice(0, 10) : '';
+    var sub = entry.channel + (dateTag ? ' · ' + dateTag : ' · 公开频道更新');
+    var url = 'https://www.youtube.com/watch?v=' + entry.id;
+    try {
+      return await item(entry.id, entry.title, 'https://i.ytimg.com/vi/' + entry.id + '/maxresdefault.jpg', sub, url, entry.line || sub);
+    } catch (error) {
+      return item(entry.id, entry.title, entry.artwork, sub, url, entry.line || sub);
+    }
+  }, 6) };
+}
+async function spotify() {
+  var data = await json('https://api.deezer.com/chart/0/albums?limit=8');
+  var rows = Array.isArray(data && data.data) ? data.data : [];
+  if (!rows.length) throw new Error('Music chart unavailable');
+  var ranked = rows.map(function (a, i) { return { album: a, rank: i + 1 }; });
+  return {
+    items: await collect(ranked, function (entry) {
+      var a = entry.album;
+      var artist = a && a.artist && a.artist.name ? a.artist.name : '热门歌手';
+      var cover = a.cover_big || a.cover_medium || a.cover_xl || '';
+      var link = (typeof a.link === 'string' && /^https:\/\//.test(a.link)) ? a.link : 'https://www.deezer.com/';
+      return item(a.id, a.title, cover, '#' + entry.rank + ' · ' + artist, link, '全球热门专辑榜 #' + entry.rank + ' · ' + artist);
+    }, 6),
+    credits: [{ name: 'Deezer', url: 'https://www.deezer.com/' }]
+  };
 }
 async function apple() {
   var data = (await json('https://www.apple.com/tv-pr/originals.originals.json')).results.originals;

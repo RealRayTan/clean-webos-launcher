@@ -26,20 +26,14 @@ test('frontend poster.css eliminates 1080p real-time blur and suppresses dialog 
   // Must disable legacy style.css .scene:before hidden 1080p wallpaper overdraw
   assert.match(css, /\.scene:before[\s\S]*?content:\s*none;/, 'must suppress legacy .scene:before overdraw');
 
-  // Must hide home layers when cinema view is open
-  assert.match(css, /\.scene\[data-cinema-open="true"\]\s+\.cover/, 'must hide home cover when cinema is open');
-
   // .row must not promote every list row with will-change
   assert.doesNotMatch(css, /\.row\s*\{[^}]*will-change:/, '.row must not set permanent will-change layers');
 });
 
-test('frontend trending.css eliminates full-screen filter pass and has valid syntax', () => {
-  const trendingCss = fs.readFileSync(path.join(rootDir, 'app', 'trending.css'), 'utf8');
-  assert.doesNotMatch(trendingCss, /\.cinema-bg\s*\{[^}]*filter:/, '.cinema-bg must not apply full-screen CSS filter');
-  assert.doesNotMatch(trendingCss, /\.cinema-bg\s*\{[^}]*scale\(/, '.cinema-bg must not apply full-screen scale transform');
-  const opens = (trendingCss.match(/\{/g) || []).length;
-  const closes = (trendingCss.match(/\}/g) || []).length;
-  assert.equal(opens, closes, 'trending.css braces must be balanced');
+test('Explore/Cinema view is removed cleanly while preserving Kodi trending backdrop feed', () => {
+  const html = fs.readFileSync(path.join(rootDir, 'app', 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /trendingBtn|cinemaView|trending\.css/, 'index.html must not contain removed Explore/Cinema view');
+  assert.ok(!fs.existsSync(path.join(rootDir, 'app', 'trending.css')), 'unused trending.css should be removed');
 });
 
 test('app-catalog supports ETag unchanged fast path and vpnStatus request coalescing', () => {
@@ -181,15 +175,8 @@ test('frontend sources.css optimizes infinite animations and shadow rasterizatio
   // Dots should avoid expensive box-shadow blurs
   assert.doesNotMatch(css, /\.source-dot\s*\{[^}]*box-shadow:/, 'source-dot must not use dynamic box-shadow blur');
 
-  // trending.css cinema-card must not use backdrop-filter blur or scaling/floating transforms
-  const trendingCss = fs.readFileSync(path.join(rootDir, 'app', 'trending.css'), 'utf8');
-  assert.doesNotMatch(trendingCss, /\.cinema-card\s*\{[^}]*backdrop-filter:\s*blur/, 'cinema-card must not use backdrop-filter blur');
-  assert.doesNotMatch(trendingCss, /\.cinema-card\.focus[^{]*\{[^}]*scale\(/, 'cinema-card.focus must not scale');
-  assert.doesNotMatch(trendingCss, /\.cinema-card\.focus[^{]*\{[^}]*translateY\(/, 'cinema-card.focus must not float translateY');
-
-  // app.js must not inject inline scale transforms onto cinema cards or depend on gsap
+  // app.js must not depend on gsap
   const appJs = fs.readFileSync(path.join(rootDir, 'app', 'app.js'), 'utf8');
-  assert.doesNotMatch(appJs, /cinemaCardNodes\[[^\]]*\][^{]*scale:/, 'app.js must not animate scale on cinemaCardNodes');
   assert.doesNotMatch(appJs, /\bgsap\b/, 'app.js must not depend on GSAP');
 });
 

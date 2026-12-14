@@ -1,5 +1,23 @@
 # 版本变化
 
+## 1.7.4 — 2026-12-14
+
+- **新增 Spotify 全球热门 3×2 OLED 专辑墙，并修复 YouTube 长期停留在 NASA 固定直播封面的问题**：
+  - `service/public-content.js`：接入 Deezer 公开全球热门专辑榜（`api.deezer.com/chart/0/albums`，免登录零密钥、`500×500` 高清正方形封面，6 张合计仅约 6 MB 显存），注册至 `spotify-beehive`；同时将 YouTube 数据源由单一 NASA 频道（前排常年被 24/7 国际空间站直播占满）升级为 6 个高频精选频道（MKBHD / Linus Tech Tips / Veritasium / Kurzgesagt / Netflix / National Geographic）并行拉取并按最新发布时间错峰排序、自动过滤长驻直播。
+  - `app/index.html`、`app/poster.css`、`app/app.js`、`app/content.js`：新增 `.album-wall` 3×2 六宫格高清专辑墙（纯 CSS 静态 Spotify 翡翠绿径向微光晕、零模糊、每 10 秒轮流高亮主推专辑与歌手信息，断网自动回落至 OLED 品牌舞台）。
+
+## 1.7.3 — 2026-12-14
+
+- **精简界面：移除独立的「探索热门」入口与影院大厅视图**：
+  - `app/index.html`、`app/app.js`、`app/poster.css`：移除右上角「探索」按钮、菜单栏「探索热门」项、全屏 `#cinemaView` 视图及未使用的 `app/trending.css` 与 10 槽 `cinemaMediaPool`，进一步降低 DOM 节点与内存占用；右上角焦点导航收敛为「天气 ↔ 主题切换」两项。
+  - 完整保留 `service/public-content.js` 与 `app/content.js` 中的 TMDB 热门电影数据链路，供首页 `Kodi` / `PlxNative` 剧照轮播继续复用。
+
+## 1.7.2 — 2026-12-14
+
+- **根治滑动至 Kodi 时偶发卡顿（TMDB 4K 巨图显存上传尖峰与 `.cover` 图层重建）**：
+  - `service/tmdb.js` & `service/plex.js`：将剧照拉取优先级从 4K `original`（实测 `3840×2160`、`1.8 MB` JPEG / 解码后 `31 MB` RGBA 原始显存）调整为 `w1280`（`1280×720`、`~150 KB` / `3.5 MB` 显存，单图显存开销下降 **9×**），同步将局域网 Plex 转码剧照尺寸调整为 `1280×720`。
+  - `app/poster.css` & `app/app.js`：移除 `.scene[data-stage="ambient"] .cover` 上的 `visibility: hidden`（改为纯 `opacity: 0` 保持 GPU 合成层常驻不销毁），并将 `delete scene.dataset.stage` 推迟至离屏 `loadMedia()` 解码完成后的 `requestAnimationFrame` 内，彻底消除从「电脑 HDMI 4」滑向「Kodi」时的图层重建与同步上传掉帧。
+
 ## 1.7.1 — 2026-12-14
 
 - **VPN 开机/唤醒自动连接开关与快速滑动防卡顿优化**：

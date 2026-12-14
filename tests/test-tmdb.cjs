@@ -45,7 +45,7 @@ test('US subscription catalogs share one adapter, keep film/TV IDs distinct and 
     assert.equal(call.url.searchParams.get('with_watch_monetization_types'), 'flatrate');
     assert.equal(call.url.searchParams.get('with_watch_providers'), '900');
   }
-  assert.deepEqual(images, ['https://image.tmdb.org/t/p/original/film.jpg', 'https://image.tmdb.org/t/p/original/series.jpg']);
+  assert.deepEqual(images, ['https://image.tmdb.org/t/p/w1280/film.jpg', 'https://image.tmdb.org/t/p/w1280/series.jpg']);
   assert.deepEqual(result.credits.map(x => x.name), ['TMDB', 'JustWatch']);
   assert.deepEqual(adapter.config(), { region: 'US', language: 'zh-CN', configured: true });
   assert.ok(!JSON.stringify(result).includes('fixture-only-token'));

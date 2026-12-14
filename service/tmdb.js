@@ -163,7 +163,8 @@ exports.create = function (options) {
     }).map(function (row) { return { type: type, value: row }; });
   }
   async function catalogArtwork(path) {
-    var sizes = ['original', 'w1280', 'w780'];
+    // Prefer w1280 (~3.5 MB RGBA) over 4K original (~31 MB RGBA) to avoid TV GPU texture upload stalls.
+    var sizes = ['w1280', 'w780', 'original'];
     for (var i = 0; i < sizes.length; i++) {
       try {
         return await options.image('https://image.tmdb.org/t/p/' + sizes[i] + path);

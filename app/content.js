@@ -9,7 +9,8 @@
   };
   var sourceMeta = {
     'com.biliwebos.app': { name: '哔哩哔哩', detail: '公开热门', asset: 'bilibili.svg' },
-    'youtube.leanback.v4': { name: 'YouTube', detail: 'NASA 频道精选', asset: 'youtube.svg' },
+    'youtube.leanback.v4': { name: 'YouTube', detail: '精选频道更新', asset: 'youtube.svg' },
+    'spotify-beehive': { name: 'Spotify', detail: '全球热门专辑榜', mark: '♪' },
     netflix: { name: 'Netflix', detail: '全球周榜精选', asset: 'netflix.svg' },
     'com.apple.appletv': { name: 'Apple TV', detail: '官方精品片单', asset: 'appletv.svg' },
     amazon: { name: 'Prime Video', detail: 'TMDB 精选片库', mark: 'PV' },

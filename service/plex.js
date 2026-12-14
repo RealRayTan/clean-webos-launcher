@@ -116,7 +116,7 @@ function create(options) {
 
   async function downloadArt(baseUrl, token, artPath) {
     if (typeof artPath !== 'string' || artPath.charAt(0) !== '/') throw new Error('Invalid Plex art path');
-    var target = baseUrl + '/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=1&url=' + encodeURIComponent(artPath);
+    var target = baseUrl + '/photo/:/transcode?width=1280&height=720&minSize=1&upscale=1&url=' + encodeURIComponent(artPath);
     var key = crypto.createHash('sha256').update('plex:' + baseUrl + ':' + artPath).digest('hex') + '.jpg';
     var file = path.join(cacheDir, key);
     if (!fs.existsSync(file)) {

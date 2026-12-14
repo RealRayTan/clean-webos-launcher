@@ -93,3 +93,13 @@ test('frontend ambient stage & Plan B TMDB cinema fallback obey zero-blur GPU ru
   assert.match(appJs, /scene\.dataset\.stage\s*=\s*'ambient'/, 'app.js must activate Plan A ambient stage for empty items');
   assert.match(stateJs, /'ambient'/, 'app-state.js must allow ambient wallpaper value');
 });
+
+test('Spotify 3x2 album wall obeys zero-blur rules and multi-channel YouTube replaces NASA-only feed', () => {
+  const posterCss = fs.readFileSync(path.join(__dirname, '..', 'app', 'poster.css'), 'utf8');
+  const pubContent = fs.readFileSync(path.join(__dirname, '..', 'service', 'public-content.js'), 'utf8');
+  const wallSection = posterCss.slice(posterCss.indexOf('.album-wall'));
+  assert.doesNotMatch(wallSection, /filter:\s*blur|backdrop-filter:\s*blur/i, 'album-wall must not use blur filters');
+  assert.match(pubContent, /'spotify-beehive':\s*\['Spotify/, 'public-content must register spotify-beehive source');
+  assert.match(pubContent, /api\.deezer\.com\/chart\/0\/albums/, 'spotify source must use Deezer public chart');
+  assert.doesNotMatch(pubContent, /UCLA_DiR1FfKNvjuUpBHmylQ/, 'YouTube source must no longer be pinned only to NASA');
+});
