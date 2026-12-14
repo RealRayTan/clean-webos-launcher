@@ -1,5 +1,20 @@
 # 版本变化
 
+## 1.6.1 — 2026-12-13
+
+- **后端 I/O、缓存与增量 IPC 重构（消除后台整机资源争抢）**：
+  - `service/app-catalog.js`：引入有界图标缓存（60s stat TTL，手动刷新时绕过）与 `fs.promises` 异步读盘，避免阻塞事件循环与 400ms Home 租约；新增基于 SHA-1 `catalogHash` 的 `ifNoneMatch` 增量协商，未变更时仅返回 ~107 字节 `unchanged: true`（实机 IPC 载荷由 `59,830 B` 缩减 **559×**）；`vpnStatus` 新增 10s 结果缓存与并发请求合并。
+  - `service/tmdb.js` & `service/public-content.js`：模块加载期预建 `O(1)` 平台索引，配置文件按 `stat` 缓存并整批复用，消除每轮 50× 同步读盘与 NFKC 正则扫描（本地 50 应用解析由 `0.6942 ms` 降至 `0.0167 ms`，提速 **41.6×**）；`publicContent` 引入单调 `revision` 支持 `ifRevision` 增量返回，并对未变更应用清单在 `syncApps` 中 `O(1)` 短路。
+  - `service/service.js`：日志写入由同步 `appendFileSync` 改为异步缓冲并设置 256 KB 轮转上限（防止 `/tmp` tmpfs 无限增长）；按 `/sys/class/input/*/device/capabilities/ev` 过滤非 `EV_KEY` 设备，减少 50ms 轮询下的无效 `EAGAIN` 异常分配。
+  - `app/content.js` & `app/weather.js`：前端仅在内容真实变更时通知订阅者（消除 60s/4s 轮询触发探索大厅重建 DOM）；天气新增 15 分钟 TTL 缓存与经纬度复用，消除每次返回桌面的重复外部请求；移除 20s 后台 VPN 定时器，改为菜单打开及恢复节流时按需查询。
+- **前端显存池闭环与 GPU Overdraw / Filter 清理**：
+  - `app/pool.js`：升级为 `Map` 支撑的 `O(1)` LRU 池并新增并发合并 `decode(url)`，队列去重改为 `O(1)` 哈希表与游标出队。
+  - `app/app.js`：修复 `finishFade()` 将显存池截断为仅 `[frontImage]` 导致邻近预加载命中率归零的缺陷，改为保留当前与邻近项 `[-1, +1, +2]`（仅在 `document.hidden` 后台挂起时收缩至单图，释放其他应用可用显存）；`loadMedia()` 与 `setCinemaBackdrop()` 统一经显存池离屏 `decode()` 后再淡入，横版 `hero` 模式下移除隐藏 `card` 的重复图片绑定，探索大厅补齐 `cinemaRequestId` 竞态取消与关闭释放。
+  - `app/poster.css` & `app/trending.css`：禁用继承自 `style.css` 的隐形 1080p `.scene:before` 背景层；探索大厅开启时通过 `data-cinema-open="true"` 隐藏底层主页消除双重 1080p Overdraw；移除 `.cinema-bg` 全屏 CSS `filter` 与 `scale(1.02)`、移除 `.row` / 顶栏 / `.cinema-card` 冗余 `will-change` 与 `translateZ(0)`，并修复 `trending.css` 样式块括号错误。
+- **主线程 O(1) 焦点、时钟脏检查与弹窗原地增量更新**：
+  - `app/app.js`：建立 `O(1)` `catalogMap` 索引并缓存静态 DOM 引用；主列表与探索大厅切换改为 `O(1)` 脏节点增量切换并统一使用 `translate3d`；10s `clock()` / `appearance()` 增加脏检查实现空转 0 DOM 写入；全部列表使用 `DocumentFragment` 挂载；编辑桌面勾选、顺序上下移动、设置切换与输入源标签循环全部改为原地增量 DOM 更新；`moveFocus()` 合并为单次批量 `getBoundingClientRect()` 读取。
+  - `tests/test-perf-optimization.cjs`：新增 5 组性能与回归测试，全套 14 组测试套件（71 项测试）全部通过。
+
 ## 1.6.0 — 2026-12-02
 
 - **架构重构为 Route A（`helper-home` + `lginput2` 原生拦截），彻底适配 webOS 26**：

@@ -30,20 +30,28 @@
 
   var CACHE_KEY = 'tvhome.weather.cache';
   var CITY_KEY = 'tvhome.city';
+  var CACHE_TTL_MS = 15 * 60 * 1000;
+  var memCache = null;
+  var memCacheLoaded = false;
 
   var WeatherModule = {
     WMO_CODES: WMO_CODES,
 
     getCache: function () {
+      if (memCacheLoaded) return memCache;
       try {
         var raw = typeof localStorage !== 'undefined' ? localStorage.getItem(CACHE_KEY) : null;
-        return raw ? JSON.parse(raw) : null;
+        memCache = raw ? JSON.parse(raw) : null;
+        memCacheLoaded = true;
+        return memCache;
       } catch (e) {
         return null;
       }
     },
 
     setCache: function (data) {
+      memCache = data || null;
+      memCacheLoaded = true;
       try {
         if (typeof localStorage !== 'undefined' && data) {
           localStorage.setItem(CACHE_KEY, JSON.stringify(data));
@@ -119,17 +127,34 @@
       var cb = typeof options === 'function' ? options : callback;
       var opts = (typeof options === 'object' && options !== null) ? options : {};
       var cached = WeatherModule.getCache();
+      var force = !!opts.force;
+      var requestedCity = opts.city !== undefined ? opts.city : WeatherModule.getCity();
+
+      if (!force && cached && typeof cached.updatedAt === 'number' &&
+          (Date.now() - cached.updatedAt) < CACHE_TTL_MS &&
+          (cached.queryCity === undefined ? !requestedCity : cached.queryCity === requestedCity)) {
+        if (cb) cb(null, cached);
+        return;
+      }
 
       if (typeof fetch !== 'function') {
         if (cb) cb(null, cached || { temp: 22, text: '晴朗', icon: '☀️', isDay: true, city: '本地' });
         return;
       }
 
-      var cityLabel = opts.city || WeatherModule.getCity();
+      var cityLabel = requestedCity;
       var lat = opts.lat;
       var lon = opts.lon;
 
-      var geoPromise = cityLabel
+      // Reuse cached coordinates when city selection is unchanged
+      if (!lat && !lon && cached && typeof cached.lat === 'number' && typeof cached.lon === 'number' &&
+          cached.queryCity === requestedCity) {
+        lat = cached.lat;
+        lon = cached.lon;
+        cityLabel = cached.city || requestedCity;
+      }
+
+      var geoPromise = (!lat && !lon && cityLabel)
         ? fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(cityLabel) + '&count=1')
             .then(function (res) { return res.json(); })
             .then(function (data) {
@@ -173,6 +198,9 @@
         .then(function (data) {
           var weather = WeatherModule.parseForecast(data, cityLabel);
           if (weather) {
+            weather.lat = lat;
+            weather.lon = lon;
+            weather.queryCity = requestedCity;
             WeatherModule.setCache(weather);
             if (cb) cb(null, weather);
           } else {

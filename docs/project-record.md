@@ -110,3 +110,13 @@
 3. **安全级 Debloat 与广告压制**：停用 `service-logger`、`ai-inference-manager`、`alwaysready` 等 8 个无用后台系统守护进程；调用 `setSystemSettings` 关闭 `homePromotion`、`screenSaverAd`、`adCookie`、`aiNudge` 和 `livePromotion`，并开启限制广告跟踪（LMT）。
 4. **安全底线与状态回滚保证**：严格排除 `com.webos.service.sdx`（确保设置菜单不崩溃）与 `ss.gateway`（确保局域网投屏可用）；在 `tools/desktop_mode.py off` 时支持一键恢复预载与服务。实测可用内存稳定在近 800 MB 水准。
 
+## 1.6.1 全链路瓶颈审计与整机降噪
+
+在收敛至 1.6.0 Route A 架构后，对前端与后台服务进行了端到端性能剖析，定位出三大隐性瓶颈：
+
+1. **后台同步阻塞与全量重传风暴**：`app-catalog.js` 每次唤醒同步读取并 Base64 编码全部已安装应用图标，前端无条件执行 3 次 `JSON.stringify` 并写盘 `localStorage`；`public-content.js` / `tmdb.js` 每轮轮询对 50 个应用重复读盘解析 `tmdb.json`；前端即使菜单隐藏仍每 20 秒派生 `/usr/bin/luna-send` 查 VPN，每次恢复均无条件重拉天气；`service.js` 同步写无上限 `/tmp` 日志且轮询非按键 evdev 设备。
+2. **显存池失效与隐形 1080p GPU Overdraw**：`finishFade()` 结束时误用 `[frontImage]` 清空整个 `homeCoverPool`，导致预加载邻近封面命中率归零；横版 `hero` 封面重复绑定并解码隐藏的 `card` 元素；`style.css` 遗留的 `.scene:before` 在 `.cover` 背后持续绘制不可见 1080p 壁纸；探索大厅开启时未隐藏底层主页且 `.cinema-bg` 带有全屏 CSS `filter`。
+3. **主线程全量 DOM 抖动**：10 秒时钟定时器无条件写入根节点 `dataset` 触发全文档样式重算；主列表与探索大厅切项全量遍历节点；编辑桌面、顺序调整与设置弹窗每次操作均清空 `body.innerHTML` 重建整棵 DOM 树。
+
+1.6.1 逐项引入增量 IPC（`ifNoneMatch` / `ifRevision`）、异步与有界缓存、后台 `document.hidden` 自动收缩纹理池、GPU 隐形图层剥离以及主线程 `O(1)` 脏更新。实机部署并完成 `ls-control scan-services` 权限刷新后，不仅桌面自身保持流畅，因为大幅削减了后台 CPU 抢占、eMMC 同步 I/O 与共享内存/显存常驻占用，用户在打开和操作第三方流媒体应用时也获得明显的整机提速体感。
+

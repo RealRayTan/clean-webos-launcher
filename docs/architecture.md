@@ -161,3 +161,17 @@ B站使用公开热门接口，YouTube 使用 NASA RSS，Netflix 使用官方周
 - **安全级 Debloat 与广告压制**：停止 `service-logger`、`ai-inference-manager`、`alwaysready` 等 8 个与本地显示无关的后台遥测守护进程；调用 `setSystemSettings` 将 `homePromotion`、`screenSaverAd`、`adCookie`、`aiNudge` 和 `livePromotion` 全部关闭，开启 `lmt`（限制广告跟踪），减轻系统后台轮询开销。
 - **安全防线守则**：严格排除 `com.webos.service.sdx` 与 `ss.gateway`，确保遥控器齿轮设置面板与手机投屏发现链路完全正常。在 `tools/desktop_mode.py off` 时支持一键还原预载策略与启动项。
 
+## 1.6.1 增量 IPC、显存池闭环与后台整机降噪
+
+针对 2 GB 共享内存与低功耗 ARM 电视硬件上的隐性资源争抢（同步磁盘 I/O、全量 IPC、缓存命中率归零及隐形 GPU Overdraw），1.6.1 实施端到端全链路优化，同时降低桌面驻留对前台第三方应用的干扰：
+
+- **增量协议与后台零阻塞**：
+  - `service/app-catalog.js` 对已安装应用图标建立有界内存缓存（60s stat TTL）并采用 `fs.promises` 异步读盘，避免冷启动或返回桌面时阻塞 400ms Home 租约；通过 `catalogHash`（`ifNoneMatch`）实现未变更增量返回（~107 B `unchanged: true`），前端仅在列表真实变化时写入 `localStorage`。
+  - `service/tmdb.js` 预建 `O(1)` 平台索引并按 `stat` 缓存配置；`service/public-content.js` 引入单调 `revision` 支持 `ifRevision` 增量返回，并对未变更应用清单短路 `syncApps`；`app/content.js` 仅在数据变化时通知订阅者。
+  - `service/service.js` 采用异步缓冲日志与 256 KB 轮转上限（保护 `/tmp` tmpfs 内存），并依据 `/sys/class/input/*/device/capabilities/ev` 过滤非 `EV_KEY` 输入设备；前端移除 20s 后台 VPN 轮询（改为菜单打开与恢复节流时查询），`app/weather.js` 增加 15 分钟 TTL 与经纬度缓存。
+- **显存池闭环与 GPU 隐形开销消除**：
+  - `app/pool.js` 切换为 `Map` 支撑的 `O(1)` LRU 并提供并发合并 `decode(url)`；修复 `finishFade()` 清空邻近预加载封面的缺陷，前台保留 `[frontImage, -1, +1, +2]`，`document.hidden` 切入后台时自动收缩至单图并清空探索大厅纹理，将内存与显存让渡给前台内容应用。
+  - 禁用 `style.css` 遗留的隐形 1080p `.scene:before` 背景层；探索大厅开启时设置 `data-cinema-open="true"` 隐藏底层主页；移除 `.cinema-bg` 全屏 `filter` / `scale(1.02)` 与 `.row` 冗余 `will-change` 图层；横版 `hero` 封面仅绑定 `bg` 不重复解码隐藏的 `card`。
+- **主线程 O(1) 更新与原地弹窗修改**：
+  - 建立 `O(1)` `catalogMap` 索引与静态 DOM 引用缓存；列表/探索大厅焦点切换改为 `O(1)` 脏节点更新与 `translate3d`；10s 时钟/主题轮询增加脏检查；编辑桌面、顺序调整、设置与输入源标签弹窗改为原地增量 DOM 更新，避免整页 `innerHTML` 重建。
+

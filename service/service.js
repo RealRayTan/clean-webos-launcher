@@ -67,7 +67,34 @@ function handleKey(code, value, source) {
   handleHome(code, value, source);
 }
 
-function log(message) { fs.appendFileSync(LOG, new Date().toISOString() + ' ' + message + '\n'); }
+var logQueue = [], logFlushing = false, logBytes = 0, LOG_MAX_BYTES = 256 * 1024;
+function flushLogs() {
+  if (logFlushing || !logQueue.length) return;
+  var chunk = logQueue.join('');
+  logQueue.length = 0;
+  logFlushing = true;
+  var finish = function () {
+    logFlushing = false;
+    if (logQueue.length) flushLogs();
+  };
+  if (logBytes + chunk.length > LOG_MAX_BYTES && typeof fs.writeFile === 'function') {
+    logBytes = chunk.length;
+    fs.writeFile(LOG, chunk, finish);
+  } else {
+    logBytes += chunk.length;
+    fs.appendFile(LOG, chunk, finish);
+  }
+}
+function log(message) {
+  var line = new Date().toISOString() + ' ' + message + '\n';
+  if (typeof fs.appendFile !== 'function') {
+    try { fs.appendFileSync(LOG, line); } catch (error) {}
+    return;
+  }
+  logQueue.push(line);
+  if (logQueue.length > 200) logQueue.shift();
+  flushLogs();
+}
 function enabled() { return !fs.existsSync(disabled); }
 
 function launch(reason, done) {
@@ -125,8 +152,22 @@ try { require('./public-content').register(service); } catch (error) { log('cont
 
 // Read events without grabbing them: Back escape and evdev fallback when native hook is absent.
 // In native mode, lginputhook intercepts HOME (773) in lginput2 and forwards via socket.
+function supportsKeyEvents(name) {
+  if (typeof fs.readFileSync !== 'function') return true;
+  try {
+    var caps = fs.readFileSync('/sys/class/input/' + name + '/device/capabilities/ev', 'utf8').trim();
+    if (!caps) return true;
+    var parts = caps.split(/\s+/);
+    var low = parseInt(parts[parts.length - 1], 16);
+    if (isNaN(low)) return true;
+    return (low & 2) !== 0; // EV_KEY bit (1 << 1)
+  } catch (error) {
+    return true;
+  }
+}
+
 function readInputs() {
-  fs.readdirSync('/dev/input').filter(function (name) { return /^event\d+$/.test(name); }).forEach(function (name) {
+  fs.readdirSync('/dev/input').filter(function (name) { return /^event\d+$/.test(name) && supportsKeyEvents(name); }).forEach(function (name) {
     try { inputFiles.push({ name: name, fd: fs.openSync('/dev/input/' + name, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK) }); }
     catch (error) { log('skip ' + name + ': ' + error.code); }
   });
@@ -134,17 +175,18 @@ function readInputs() {
   var typeOffset = eventSize - 8;
   var buffer = Buffer.alloc(eventSize * 64);
   setInterval(function () {
-    inputFiles.forEach(function (device) {
+    for (var d = 0; d < inputFiles.length; d++) {
+      var device = inputFiles[d];
       var length;
       try { length = fs.readSync(device.fd, buffer, 0, buffer.length, null); }
-      catch (error) { return; }
+      catch (error) { continue; }
       for (var offset = 0; offset + eventSize <= length; offset += eventSize) {
         if (buffer.readUInt16LE(offset + typeOffset) !== 1) continue;
         var code = buffer.readUInt16LE(offset + typeOffset + 2);
         var value = buffer.readInt32LE(offset + typeOffset + 4);
         handleKey(code, value, device.name);
       }
-    });
+    }
   }, 50);
 }
 

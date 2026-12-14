@@ -207,3 +207,20 @@ HDMI 标签目前使用文字色标，不引入 FreeMyTV 的品牌 logo 素材�
 3. **测试覆盖与安全红线守则**：
    - 严格排除 `com.webos.service.sdx` 与 `ss.gateway`，电视物理齿轮设置菜单与局域网投屏功能经实测完全正常。
    - 自动化测试增加 `tests/test-optimize.cjs`，全套 12 组自动化测试套件（62 项测试）全部通过。
+
+## 1.6.1 全链路性能优化（本地基准 + 实机在线探针）
+
+2026-12-13 完成 1.6.1 构建、本地自动化验证与 LG OLED42C5XCA（webOS 26）实机部署及在线探针检查：
+
+1. **本地量化基准与单元测试**：
+   - 全部 `app/*.js` 与 `service/*.js` 通过 `node --check` 语法检查；14 组测试套件共 71 项测试（含 `tests/test-perf-optimization.cjs` 新增的 5 组性能/回归用例及 `tests/test-properties.cjs` 随机属性测试）全部通过。
+   - 本地微基准实测：`tmdb.resolve` × 50 应用由 `0.6942 ms` 降至 `0.0167 ms`（**41.6× 提速**）；`app-catalog.listApps`（40 应用 × 12 KB 模拟图标）热响应由 `0.8611 ms / 659,000 B` 降至 `0.0519 ms / 108 B`（**16.6× 提速，6,102× 载荷缩减**）。
+
+2. **实机在线状态与 CDP 9998 性能探针**：
+   - 安装包 `com.gathin.tvhome_1.6.1_all.ipk` 经 SHA-256 校验后完成安装（`"state": "installed"`），完成 `elevate-service` 与 `ls-control scan-services` 权限刷新后，后台服务 `root=true`、`mode="helper-home"`、`resume.phase="active"`、`fg-event` 订阅正常，`lginput2` 原生 Hook 映射与租约活跃。
+   - 实机内存占用：前端 WebView PSS **48.7 MiB**（JS 堆 **9.5 MiB**），后台服务 PSS **13.6 MiB**，系统 `MemAvailable` **545.7 MiB**。
+   - 实机 CDP 9998 探针确认：`ImagePool.decode` 已生效、`.scene::before` 隐形背景层已抑制（`content: "none"`）；真机 `listApps` IPC 首次全量 `36.1 ms / 59,830 B`（10 应用），增量 `ifNoneMatch` 命中 `10.4 ms / 107 B`（**559× 载荷缩减**）；`runScrollBenchmark(12, 150)` 测得平均 **55.2 FPS**、1% Low **29.9 FPS**。
+
+3. **用户实机体感与尚未复验范围**：
+   - 用户反馈在实机切换及打开第三方内容应用时整机响应明显加快。
+   - 本次 1.6.1 未重新执行完整断电冷启动或待机唤醒循环（`resume-state.js` 与 `return-origin.js` 核心逻辑未做结构变更，沿用 1.6.0 与本地属性测试验证结论）。

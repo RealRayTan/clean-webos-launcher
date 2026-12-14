@@ -1,6 +1,8 @@
 (function () {
   'use strict';
   var providers = {}, listeners = [], refreshing = false, loading = false, timer, apps = [], started = false, reloadRequested = false;
+  var lastRevision = 0, lastContentSig = '';
+  var appIdSet = Object.create(null);
   var trending = {
     movie: { items: [], status: 'loading', error: '' },
     tv: { items: [], status: 'loading', error: '' }
@@ -13,17 +15,44 @@
     amazon: { name: 'Prime Video', detail: 'TMDB 精选片库', mark: 'PV' }
   };
 
-  function emit() {
-    var ready = Object.keys(providers).filter(function (id) { return providers[id].items.length; });
+  function updateSourcesUI() {
     var hint = document.getElementById('contentHint');
-    if (hint) hint.textContent = ready.length ? '已接入 ' + ready.length + ' 个公开来源 · 电视本地缓存' : (loading || refreshing ? '正在读取公开内容 · 电视本地缓存' : '公开内容暂不可用 · 保留应用图标');
-    renderSources(); listeners.forEach(function (listener) { listener(); });
+    if (hint) {
+      var ready = Object.keys(providers).filter(function (id) { return providers[id].items.length; });
+      hint.textContent = ready.length ? '已接入 ' + ready.length + ' 个公开来源 · 电视本地缓存' : (loading || refreshing ? '正在读取公开内容 · 电视本地缓存' : '公开内容暂不可用 · 保留应用图标');
+    }
+    renderSources();
+  }
+  function emit(notifyListeners) {
+    updateSourcesUI();
+    if (notifyListeners !== false) {
+      for (var i = 0; i < listeners.length; i++) listeners[i]();
+    }
+  }
+  function contentSignature() {
+    var parts = [];
+    var ids = Object.keys(providers).sort();
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i], src = providers[id];
+      parts.push('p:' + id + ':' + src.status + ':' + (src.fetchedAt || '') + ':' + src.items.length);
+      for (var j = 0; j < src.items.length; j++) {
+        parts.push(src.items[j].id + '|' + src.items[j].image + '|' + src.items[j].title);
+      }
+    }
+    ['movie', 'tv'].forEach(function (type) {
+      var t = trending[type];
+      parts.push('t:' + type + ':' + t.status + ':' + (t.fetchedAt || '') + ':' + t.items.length);
+      for (var k = 0; k < t.items.length; k++) {
+        parts.push(t.items[k].id + '|' + t.items[k].backdrop + '|' + t.items[k].poster);
+      }
+    });
+    return parts.join('\n');
   }
   function accept(data) {
     if (!data || data.version !== 2 || !data.providers || typeof data.providers !== 'object') throw new Error('Invalid content feed');
     var next = {};
     Object.keys(data.providers).forEach(function (id) {
-      if (!apps.some(function (app) { return app.id === id; })) return;
+      if (!appIdSet[id]) return;
       var source = data.providers[id];
       if (!source || !Array.isArray(source.items) || typeof source.label !== 'string') return;
       var items = source.items.filter(function (item) {
@@ -80,16 +109,30 @@
   }
   function load(force) {
     if (loading) { reloadRequested = true; return; }
-    loading = true; emit();
+    loading = true; updateSourcesUI();
     TVDevice.publicContent(force, apps, function (data) {
-      try { if (!data.returnValue) throw new Error('Content service unavailable'); accept(data); }
-      catch (error) {
+      var changed = false;
+      try {
+        if (!data || !data.returnValue) throw new Error('Content service unavailable');
+        if (data.unchanged === true) {
+          refreshing = !!data.refreshing;
+          if (typeof data.revision === 'number') lastRevision = data.revision;
+        } else {
+          accept(data);
+          if (typeof data.revision === 'number') lastRevision = data.revision;
+          var sig = contentSignature();
+          if (sig !== lastContentSig) {
+            lastContentSig = sig;
+            changed = true;
+          }
+        }
+      } catch (error) {
         refreshing = false;
         Object.keys(providers).forEach(function (id) { providers[id].status = 'cached'; providers[id].error = '内容服务暂不可用，保留已读取内容'; });
       }
-      loading = false; emit();
+      loading = false; emit(changed);
       if (reloadRequested) { reloadRequested = false; load(false); } else schedule();
-    });
+    }, force ? undefined : lastRevision);
   }
 
   function timeOnly(value) {
@@ -138,6 +181,7 @@
         summary.appendChild(time);
       }
     }
+    var frag = document.createDocumentFragment();
     if (!ids.length) {
       var empty = document.createElement('div');
       empty.className = 'source-empty';
@@ -147,7 +191,7 @@
       var copy = document.createElement('span');
       copy.textContent = (loading || refreshing) ? '电视端服务正在获取内容…' : '检查电视网络连接后刷新。';
       empty.appendChild(copy);
-      list.appendChild(empty);
+      frag.appendChild(empty);
     }
     ids.forEach(function (id) {
       var source = providers[id], info = sourceDetails(id, source), status = statusFor(source);
@@ -207,8 +251,9 @@
       }
       row.appendChild(state);
 
-      list.appendChild(row);
+      frag.appendChild(row);
     });
+    list.appendChild(frag);
 
     var credits = document.getElementById('contentCredits');
     if (credits) {
@@ -259,9 +304,20 @@
 
   window.PublicContent = {
     setApps: function (catalog) {
-      var next = catalog.map(function (app) { return { id: app.id, title: app.title }; });
-      if (JSON.stringify(next) === JSON.stringify(apps)) return;
-      apps = next;
+      var same = catalog.length === apps.length;
+      if (same) {
+        for (var i = 0; i < catalog.length; i++) {
+          if (catalog[i].id !== apps[i].id || catalog[i].title !== apps[i].title) { same = false; break; }
+        }
+      }
+      if (same) return;
+      apps = new Array(catalog.length);
+      appIdSet = Object.create(null);
+      for (var j = 0; j < catalog.length; j++) {
+        apps[j] = { id: catalog[j].id, title: catalog[j].title };
+        appIdSet[catalog[j].id] = true;
+      }
+      lastRevision = 0;
       if (started) load(false);
     },
     supports: function (id) { return !!providers[id]; },

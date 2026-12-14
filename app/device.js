@@ -26,9 +26,18 @@
   }
   window.TVDevice = {
     available: available,
-    publicContent: function (refresh, apps, done) { call('luna://com.gathin.tvhome.service/publicContent', { refresh: refresh, apps: apps }, done); },
-    listApps: function (done) { call('luna://com.gathin.tvhome.service/listApps', {}, done); },
-    vpnStatus: function (done) { call('luna://com.gathin.tvhome.service/vpnStatus', {}, done); },
+    publicContent: function (refresh, apps, done, ifRevision) {
+      var payload = { refresh: refresh, apps: apps };
+      if (!refresh && typeof ifRevision === 'number' && ifRevision > 0) payload.ifRevision = ifRevision;
+      call('luna://com.gathin.tvhome.service/publicContent', payload, done);
+    },
+    listApps: function (done, ifNoneMatch) {
+      var payload = ifNoneMatch ? { ifNoneMatch: ifNoneMatch } : {};
+      call('luna://com.gathin.tvhome.service/listApps', payload, done);
+    },
+    vpnStatus: function (done, force) {
+      call('luna://com.gathin.tvhome.service/vpnStatus', force ? { force: true } : {}, done);
+    },
     loadState: function (done) { call('luna://com.gathin.tvhome.service/loadState', {}, done); },
     saveState: function (state, done) { call('luna://com.gathin.tvhome.service/saveState', { state: state }, done || function () {}); },
     cleanRam: function (done) { call('luna://com.gathin.tvhome.service/cleanRam', {}, done); },

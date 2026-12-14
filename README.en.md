@@ -4,7 +4,7 @@
 
 [简体中文](README.md) | **English**
 
-Current hardware and repository version: **v1.6.0**. Target platforms: LG webOS 24 / 25 / 26 (Verified on hardware: LG OLED42C5XCA, webOS 26 / Rockhopper 11.2.0).
+Current hardware and repository version: **v1.6.1**. Target platforms: LG webOS 24 / 25 / 26 (Verified on hardware: LG OLED42C5XCA, webOS 26 / Rockhopper 11.2.0).
 
 ---
 
@@ -12,7 +12,7 @@ Current hardware and repository version: **v1.6.0**. Target platforms: LG webOS 
 
 LG stock webOS home features commercial promos, rotating banners, and background telemetry. This project uses **Route A (`helper-home` + `lginput2` native input hook)** to intercept the remote HOME button directly at the input daemon layer. The launcher runs directly on the TV Linux system without requiring an external streaming box or an always-on computer.
 
-| Dimension | LG Stock webOS Home | This Poster Desktop (v1.6.0) |
+| Dimension | LG Stock webOS Home | This Poster Desktop (v1.6.1) |
 |---|---|---|
 | **Startup & Launch** | Waits for sponsored cards and ad networks | Short-press HOME launches directly from `lginput2` with zero stock flash or ads |
 | **Stock Home Coexistence** | Overwriting `/usr/palm/applications/com.webos.app.home` conflicts with `sam` / `preload-manager` | **Long-press HOME (≥ 650ms) opens stock Home**, while blocking webOS 26 `screenzoom` |
@@ -37,10 +37,10 @@ LG stock webOS home features commercial promos, rotating banners, and background
 - **Trending Cinema Hall**: Tap right on the main menu to enter the full-screen discovery hall, featuring weekly movies and TV shows with original titles, TMDB ratings, and descriptions.
 - **Network Resilience and SOCKS5 Proxy**: Automatically queries Alcyone local SOCKS5 loopback to route restricted poster domains through proxy, while keeping public domestic sources direct.
 
-### 3. Lightweight 60 FPS Television Rendering Engine
-- **Bounded LRU Texture Pool (`app/pool.js`)**: Limits resident memory to 8 home covers and 10 discovery cards. Evicted items explicitly detach GPU texture handles via `src = ''` to prevent memory leaks.
-- **Sequential Async Preloading (`PreloadQueue`)**: Processes image decodes one at a time via single-task FIFO scheduling, pausing during remote navigation to maintain 60 FPS scrolling.
-- **Zero Real-Time Gaussian Blurring**: Replaces expensive 1080p CSS blur filters and heavy card drop-shadows with static pre-darkened layers and compositor transitions.
+### 3. Low-Power TV Rendering Engine & Quiet Background Service (v1.6.1)
+- **O(1) Bounded LRU Texture Pool (`app/pool.js`)**: `Map`-backed pool (8 home covers, 10 discovery items) with coalesced off-thread `decode()`. Preserves adjacent preloaded covers in foreground and automatically shrinks textures on `document.hidden` to free VRAM/RAM for third-party streaming apps; landscape covers decode once instead of twice.
+- **Incremental IPC & Zero Background Contention**: `listApps` (`ifNoneMatch` ETag) and `publicContent` (`ifRevision`) short-circuit unchanged polls (live TV `listApps` payload drops from `59.8 KB` to `107 B`); removes 20s background `luna-send` VPN spawns, filters non-`EV_KEY` input devices, uses async capped logging, and caches weather for 15 minutes. Combined WebView + helper service PSS measures **62.3 MiB** (`48.7 + 13.6 MiB`).
+- **Zero Hidden Overdraw & In-Place DOM Updates**: Suppresses legacy hidden 1080p `.scene:before` wallpaper, removes full-screen cinema CSS filters and excessive `will-change` layers, switches list/cinema focus in `O(1)` with `translate3d`, dirty-checks 10s clock/theme ticks, and updates dialogs in-place without rebuilding DOM trees.
 
 ### 4. Safe System Optimization and Kernel RAM Management
 - **Preload Policy Override**: Suppresses background preloads for YouTube (`youtube.leanback.v4`) and LG Channels (`com.webos.app.lgchannels`), while preserving stock `com.webos.app.home` preload.

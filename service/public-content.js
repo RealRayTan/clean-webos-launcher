@@ -7,6 +7,8 @@ var ALLOWED = ['com.gathin.tvhome', 'com.webos.app.home'];
 var appDir = '/media/developer/apps/usr/palm/applications/' + APP;
 var cacheDir = path.join(appDir, 'content-cache');
 var providers = {}, active = false, retries = {}, imageJobs = new Map(), refreshTimer = null;
+var dataRevision = 1, lastAppsSig = '', lastConfigRevision = '', trendingLoaded = false;
+function bumpRevision() { dataRevision++; }
 var nativeSources = {
   'com.biliwebos.app': ['哔哩哔哩公开热门', bili],
   'youtube.leanback.v4': ['YouTube · NASA 频道更新', youtube],
@@ -284,8 +286,14 @@ function cachedTrending(type) {
   return Object.assign(old, { status: old.items.length ? 'cached' : 'unavailable', error: '' });
 }
 function loadCachedTrending() {
+  if (trendingLoaded) return;
+  trendingLoaded = true;
   ['movie', 'tv'].forEach(function (type) {
-    if (!trendingCache[type].items.length) trendingCache[type] = cachedTrending(type);
+    if (!trendingCache[type].items.length) {
+      var loaded = cachedTrending(type);
+      if (loaded.items.length || loaded.status !== trendingCache[type].status) bumpRevision();
+      trendingCache[type] = loaded;
+    }
   });
 }
 async function refreshTrending(force) {
@@ -294,8 +302,13 @@ async function refreshTrending(force) {
   ['movie', 'tv'].forEach(async function (type) {
     if (force) trendingRetries[type] = 0;
     if (!config.configured) {
-      trendingCache[type].status = trendingCache[type].items.length ? 'cached' : 'unconfigured';
-      trendingCache[type].error = '尚未配置影视资料源';
+      var nextStatus = trendingCache[type].items.length ? 'cached' : 'unconfigured';
+      var nextErr = '尚未配置影视资料源';
+      if (trendingCache[type].status !== nextStatus || trendingCache[type].error !== nextErr) {
+        trendingCache[type].status = nextStatus;
+        trendingCache[type].error = nextErr;
+        bumpRevision();
+      }
       return;
     }
     if (!force && trendingCache[type].fetchedAt && Date.now() - Date.parse(trendingCache[type].fetchedAt) < TRENDING_TTL) return;
@@ -313,12 +326,14 @@ async function refreshTrending(force) {
         };
         atomic(path.join(cacheDir, 'trending-' + type + '.json'), data);
         trendingCache[type] = data;
+        bumpRevision();
       }
     } catch (error) {
       trendingRetries[type] = Date.now() + 300000;
       trendingCache[type].status = trendingCache[type].items.length ? 'cached' : 'unavailable';
       var errors = { TMDB_NOT_CONFIGURED: '尚未配置影视资料源', TMDB_AUTH_FAILED: '影视资料源凭据无效' };
       trendingCache[type].error = errors[error.code] || (trendingCache[type].items.length ? '刷新失败，保留上次内容' : '暂时无法获取内容');
+      bumpRevision();
     }
   });
 }
@@ -331,14 +346,26 @@ function cached(def) {
   return Object.assign(old, def.meta, { status: old.items.length ? 'cached' : 'unavailable' });
 }
 function syncApps(apps) {
-  var config = tmdb.config(), next = {}, revision = '';
+  var revision = '';
   try { var stat = fs.statSync('/var/lib/lg-c5-home/tmdb.json'); revision = stat.mtimeMs + ':' + stat.size; } catch (error) {}
+  var nativeCount = Object.keys(nativeSources).length;
+  var sigParts = new Array(apps.length + 1);
+  sigParts[0] = String(nativeCount);
+  for (var idx = 0; idx < apps.length; idx++) {
+    sigParts[idx + 1] = apps[idx].id + '\0' + apps[idx].title;
+  }
+  var appsSig = sigParts.join('\n');
+  if (appsSig === lastAppsSig && revision === lastConfigRevision) return;
+  lastAppsSig = appsSig;
+  lastConfigRevision = revision;
+
+  var config = tmdb.config(), bindings = typeof tmdb.bindings === 'function' ? tmdb.bindings() : null, next = {}, changed = false;
   apps.forEach(function (app) {
     var def;
     if (nativeSources[app.id]) {
       def = { cacheKey: app.id, ttl: 900000, enabled: true, fetch: nativeSources[app.id][1], meta: { label: nativeSources[app.id][0], sourceActionLabel: nativeActions[app.id], credits: app.id === 'netflix' ? [{ name: 'TVmaze', url: 'https://www.tvmaze.com/' }] : [] } };
     } else {
-      var platform = tmdb.resolve(app);
+      var platform = tmdb.resolve(app, bindings);
       if (!platform) return;
       def = { revision: revision, cacheKey: app.id + '.tmdb.' + config.region + '.' + config.language, ttl: 1800000, enabled: config.configured,
         fetch: function () { return tmdb.fetch(platform.key); },
@@ -347,11 +374,17 @@ function syncApps(apps) {
           credits: [{ name: 'TMDB', url: 'https://www.themoviedb.org/' }, { name: 'JustWatch', url: 'https://www.justwatch.com/' }] } };
     }
     if (definitions[app.id] && definitions[app.id].cacheKey === def.cacheKey && definitions[app.id].enabled === def.enabled && definitions[app.id].revision === def.revision) next[app.id] = definitions[app.id];
-    else { next[app.id] = def; providers[app.id] = cached(def); delete retries[app.id]; }
-    if (!def.enabled) { providers[app.id].status = providers[app.id].items.length ? 'cached' : 'unconfigured'; providers[app.id].error = '尚未配置影视资料源'; }
+    else { next[app.id] = def; providers[app.id] = cached(def); delete retries[app.id]; changed = true; }
+    if (!def.enabled) {
+      var nextStatus = providers[app.id].items.length ? 'cached' : 'unconfigured';
+      if (providers[app.id].status !== nextStatus || providers[app.id].error !== '尚未配置影视资料源') {
+        providers[app.id].status = nextStatus; providers[app.id].error = '尚未配置影视资料源'; changed = true;
+      }
+    }
   });
-  Object.keys(providers).forEach(function (id) { if (!next[id]) { delete providers[id]; delete retries[id]; } });
+  Object.keys(providers).forEach(function (id) { if (!next[id]) { delete providers[id]; delete retries[id]; changed = true; } });
   definitions = next;
+  if (changed) bumpRevision();
 }
 function scheduleRefresh() {
   if (refreshTimer) return;
@@ -372,6 +405,7 @@ function refresh(force) {
   });
   if (!due.length) return;
   active = true;
+  bumpRevision();
   Promise.all(due.map(async function (id) {
     var def = definitions[id];
     try {
@@ -380,13 +414,15 @@ function refresh(force) {
       if (!result.items.length) throw new Error('No content');
       var next = Object.assign({}, def.meta, { items: result.items, sourcePeriod: result.sourcePeriod || null, fetchedAt: new Date().toISOString(), status: 'live', error: '' });
       atomic(path.join(cacheDir, def.cacheKey + '.json'), next); providers[id] = next;
+      bumpRevision();
     } catch (error) {
       if (definitions[id] !== def) return;
       retries[id] = Date.now() + 300000; providers[id].status = providers[id].items.length ? 'cached' : 'unavailable';
       var errors = { TMDB_NOT_CONFIGURED: '尚未配置影视资料源', TMDB_AUTH_FAILED: '影视资料源凭据无效', TMDB_PLATFORM_UNAVAILABLE: '当前地区暂无该平台片库' };
       providers[id].error = errors[error.code] || (providers[id].items.length ? '刷新失败，保留上次内容' : '暂时无法获取内容');
+      bumpRevision();
     }
-  })).finally(function () { active = false; try { prune(); } catch (error) {} });
+  })).finally(function () { active = false; bumpRevision(); try { prune(); } catch (error) {} });
 }
 exports.register = function (service) {
   fs.mkdirSync(cacheDir, { recursive: true });
@@ -402,6 +438,9 @@ exports.register = function (service) {
     });
     syncApps(apps); scheduleRefresh(); refresh(payload.refresh === true);
     loadCachedTrending(); refreshTrending(payload.refresh === true);
-    message.respond({ returnValue: true, version: 2, refreshing: active, providers: providers, trending: trendingCache });
+    if (typeof payload.ifRevision === 'number' && payload.ifRevision === dataRevision) {
+      return message.respond({ returnValue: true, version: 2, unchanged: true, revision: dataRevision, refreshing: active });
+    }
+    message.respond({ returnValue: true, version: 2, revision: dataRevision, refreshing: active, providers: providers, trending: trendingCache });
   });
 };

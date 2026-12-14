@@ -21,6 +21,24 @@ function mapGenres(ids) {
   if (!Array.isArray(ids)) return [];
   return ids.map(function (id) { return GENRES[id]; }).filter(Boolean).slice(0, 3);
 }
+var platformByKey = Object.create(null);
+var platformByAppId = Object.create(null);
+var platformByAlias = Object.create(null);
+platforms.forEach(function (p) {
+  platformByKey[p.key] = p;
+  if (Array.isArray(p.appIds)) {
+    p.appIds.forEach(function (id) {
+      if (!platformByAppId[id]) platformByAppId[id] = p;
+    });
+  }
+  if (Array.isArray(p.titleAliases)) {
+    p.titleAliases.forEach(function (title) {
+      var key = normalize(title);
+      if (key && !platformByAlias[key]) platformByAlias[key] = p;
+    });
+  }
+});
+
 function readConfig(file) {
   var saved = {};
   try { saved = JSON.parse(fs.readFileSync(file, 'utf8')); }
@@ -33,7 +51,7 @@ function readConfig(file) {
   var bindings = saved.bindings || {};
   if (typeof bindings !== 'object' || Array.isArray(bindings)) throw failure('TMDB_CONFIG_INVALID', '影视平台绑定无效');
   Object.keys(bindings).forEach(function (id) {
-    if (!/^[A-Za-z0-9_.-]+$/.test(id) || !platforms.some(function (p) { return p.key === bindings[id]; })) throw failure('TMDB_CONFIG_INVALID', '影视平台绑定无效');
+    if (!/^[A-Za-z0-9_.-]+$/.test(id) || !platformByKey[bindings[id]]) throw failure('TMDB_CONFIG_INVALID', '影视平台绑定无效');
   });
   return { region: region, language: language, token: token, bindings: bindings };
 }
@@ -41,16 +59,63 @@ exports.create = function (options) {
   options = options || {};
   var configPath = options.configPath || '/var/lib/lg-c5-home/tmdb.json';
   var providerCache = new Map();
+  var cachedConfigSig = '';
+  var cachedConfigVal = null;
+  var cachedConfigErr = null;
+  var DEFAULT_CONFIG = { region: 'US', language: 'zh-CN', token: '', bindings: {} };
+  function getConfig() {
+    var sig = 'ENOENT';
+    try {
+      var st = fs.statSync(configPath);
+      sig = st.mtimeMs + ':' + st.ctimeMs + ':' + st.size + ':' + st.ino;
+    } catch (error) {
+      if (error && error.code === 'ENOENT') {
+        cachedConfigSig = 'ENOENT';
+        cachedConfigVal = DEFAULT_CONFIG;
+        cachedConfigErr = null;
+        return DEFAULT_CONFIG;
+      }
+      sig = '';
+    }
+    if (sig && sig === cachedConfigSig) {
+      if (cachedConfigErr) throw cachedConfigErr;
+      if (cachedConfigVal) return cachedConfigVal;
+    }
+    try {
+      var parsed = readConfig(configPath);
+      cachedConfigSig = sig;
+      cachedConfigVal = parsed;
+      cachedConfigErr = null;
+      return parsed;
+    } catch (error) {
+      cachedConfigSig = sig;
+      cachedConfigVal = null;
+      cachedConfigErr = error;
+      throw error;
+    }
+  }
   function config() {
-    try { var value = readConfig(configPath); return { region: value.region, language: value.language, configured: !!value.token }; }
+    try { var value = getConfig(); return { region: value.region, language: value.language, configured: !!value.token }; }
     catch (error) { return { region: 'US', language: 'zh-CN', configured: false }; }
   }
-  function resolve(app) {
+  function bindingsSnapshot() {
+    try { return getConfig().bindings || {}; }
+    catch (error) { return {}; }
+  }
+  function resolve(app, preloadedBindings) {
     if (!app || typeof app.id !== 'string') return null;
     var binding;
-    try { binding = readConfig(configPath).bindings[app.id]; } catch (error) {}
-    if (binding) return platforms.find(function (p) { return p.key === binding; });
-    return platforms.find(function (p) { return p.appIds.includes(app.id); }) || platforms.find(function (p) { return p.titleAliases.some(function (title) { return normalize(title) === normalize(app.title); }); }) || null;
+    if (preloadedBindings) {
+      binding = preloadedBindings[app.id];
+    } else {
+      try { binding = getConfig().bindings[app.id]; } catch (error) {}
+    }
+    if (binding) return platformByKey[binding] || null;
+    if (platformByAppId[app.id]) return platformByAppId[app.id];
+    if (typeof app.title === 'string' && app.title) {
+      return platformByAlias[normalize(app.title)] || null;
+    }
+    return null;
   }
   async function query(route, parameters, settings) {
     var url = new URL(API + route);
@@ -118,7 +183,7 @@ exports.create = function (options) {
 
   async function fetchTrending(type) {
     if (type !== 'movie' && type !== 'tv') throw failure('TMDB_INVALID_TYPE', '无效的影视类型');
-    var settings = readConfig(configPath);
+    var settings = getConfig();
     if (!settings.token) throw failure('TMDB_NOT_CONFIGURED', '尚未配置影视资料源');
     var today = new Date().toISOString().slice(0, 10);
     var data = await query('/trending/' + type + '/week', { language: settings.language }, settings);
@@ -175,9 +240,9 @@ exports.create = function (options) {
   }
 
   async function fetchCatalog(key) {
-    var settings = readConfig(configPath);
+    var settings = getConfig();
     if (!settings.token) throw failure('TMDB_NOT_CONFIGURED', '尚未配置影视资料源');
-    var platform = platforms.find(function (p) { return p.key === key; });
+    var platform = platformByKey[key];
     if (!platform) throw failure('TMDB_PLATFORM_UNAVAILABLE', '未识别的影视平台');
     var lists = await Promise.allSettled(['movie', 'tv'].map(function (type) { return candidates(platform, type, settings); }));
     var denied = lists.find(function (result) { return result.status === 'rejected' && ['TMDB_AUTH_FAILED', 'TMDB_PLATFORM_AMBIGUOUS'].includes(result.reason.code); });
@@ -212,7 +277,7 @@ exports.create = function (options) {
   async function backdrop(title, size) {
     if (typeof title !== 'string' || !title.trim()) return '';
     var settings;
-    try { settings = readConfig(configPath); } catch (error) { return ''; }
+    try { settings = getConfig(); } catch (error) { return ''; }
     if (!settings.token) return '';
     var chosen = BACKDROP_SIZES.indexOf(size) >= 0 ? size : 'w1280';
     try {
@@ -229,5 +294,5 @@ exports.create = function (options) {
       return match ? 'https://image.tmdb.org/t/p/' + chosen + match.backdrop_path : '';
     } catch (error) { return ''; }
   }
-  return { config: config, platforms: platforms, resolve: resolve, fetch: fetchCatalog, backdrop: backdrop, trending: fetchTrending };
+  return { config: config, bindings: bindingsSnapshot, platforms: platforms, resolve: resolve, fetch: fetchCatalog, backdrop: backdrop, trending: fetchTrending };
 };
