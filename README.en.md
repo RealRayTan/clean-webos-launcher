@@ -1,125 +1,125 @@
-# LG webOS Minimalist Poster Desktop
+# Minimalist Poster Desktop for LG webOS TVs
 
-> An immersive poster launcher crafted for rooted LG webOS TVs. Eliminate stock home clutter without fragile system-directory bind mounts, keeping stock Home, HDMI inputs, and power standby rock-solid.
+> **Ditch LG's ad-filled, sluggish stock home screen—turn your LG TV into a clean, ultra-fast, cinema-grade poster desktop.**
 
 [简体中文](README.md) | **English**
 
-Current hardware and repository version: **v1.6.1**. Target platforms: LG webOS 24 / 25 / 26 (Verified on hardware: LG OLED42C5XCA, webOS 26 / Rockhopper 11.2.0).
+Current version: **v1.6.1** · Works on rooted LG webOS 24 / 25 / 26 TVs (verified on LG OLED C5 / webOS 26).
 
 ---
 
-## Why Use This Launcher?
+## What It Does in One Sentence
 
-LG stock webOS home features commercial promos, rotating banners, and background telemetry. This project uses **Route A (`helper-home` + `lginput2` native input hook)** to intercept the remote HOME button directly at the input daemon layer. The launcher runs directly on the TV Linux system without requiring an external streaming box or an always-on computer.
+No more sponsored banners, cluttered shelves, or lag every time you turn on your TV.
 
-| Dimension | LG Stock webOS Home | This Poster Desktop (v1.6.1) |
+This launcher runs **directly on your TV**—no Apple TV, no streaming box, and no always-on PC required. Short-press the remote's Home button for the clean poster desktop, long-press Home anytime to open LG's stock home screen, and roll back cleanly with a single command.
+
+| Experience | LG Stock Home | Minimalist Poster Desktop (v1.6.1) |
 |---|---|---|
-| **Startup & Launch** | Waits for sponsored cards and ad networks | Short-press HOME launches directly from `lginput2` with zero stock flash or ads |
-| **Stock Home Coexistence** | Overwriting `/usr/palm/applications/com.webos.app.home` conflicts with `sam` / `preload-manager` | **Long-press HOME (≥ 650ms) opens stock Home**, while blocking webOS 26 `screenzoom` |
-| **App Exits** | Stays on vendor home | Content apps launched from the poster desktop automatically return to it on exit |
-| **System Footprint** | Background preloads and telemetry run continuously | Disables redundant preloads & promos; includes idle and manual kernel cache cleanup |
-| **OLED Visuals** | Bright clutter and gray backgrounds | Pure OLED Black theme with true off pixels |
-| **Multi-Device Support** | Reboots or `sam` restarts drop active HDMI sessions | Never restarts `sam`; wake from standby preserves HDMI inputs and device labels |
-| **Firmware Safety** | Leaves `com.webos.app.home` untouched on disk and in `sam` | **Zero system home overwrite**; 400ms lease fail-safe restores native keys automatically |
+| **Opening Home** | Ads, promos, and slow-loading banners | **Zero ads, instant launch** on short Home press—no stock Home flash |
+| **Overall Speed** | Heavy background preloads & tracking slow down the TV | **Even other apps feel faster**—tiny memory footprint and zero background noise |
+| **Stock Home** | Stock only | **Best of both worlds**: short-press for clean desktop, long-press for LG stock Home |
+| **PC / Console HDMI** | Boot-time home relaunches can steal your HDMI screen | **Never steals HDMI**: if you turned off on PC or PS5, waking up stays right there |
+| **OLED Friendly** | Bright, cluttered gray blocks | **True Pure OLED Black** theme turns black pixels completely off |
+| **Safety** | — | **Never overwrites system files**; auto-reverts to stock keys if stopped, 1-command uninstall |
 
 ---
 
-## Core Capabilities
+## Preview
 
-### 1. Native Input-Layer Interception (`helper-home` / Route A)
-- **`lginput2` Hook**: `service/native-home.js` (`ezinject` + `libinputhookpp.so` + 400ms lease) intercepts key `773` (HOME) inside `lginput2`. Short presses open `com.gathin.tvhome` immediately without flashing stock Home; long presses launch stock `com.webos.app.home` via Luna without leaking raw holds to `surface-manager` (preventing accidental webOS 26 `screenzoom` overlays).
-- **No Stock Home Overwrite**: Leaves `/usr/palm/applications/com.webos.app.home` completely intact, eliminating `sam` metadata split-brain and `preload-manager` crash loops.
-- **Fail-Safe Degradation**: If the helper process exits, the 400ms lease expires and `lginput2` passes keys straight through to webOS. Long-pressing Back (`> 650ms`) acts as an emergency escape back to the desktop.
-
-### 2. Immersive Dynamic Posters and Discovery Radar
-- **Multi-Platform Covers**: Asynchronously fetches dynamic backdrops from Bilibili, YouTube NASA RSS, Netflix Top 10, Apple TV Press, and TMDB (Prime Video, Disney+, Max).
-- **Smooth Auto-Carousel**: Resting on apps with multiple titles smoothly crossfades between featured artworks every 10 seconds, updating titles and summaries in lockstep.
-- **Trending Cinema Hall**: Tap right on the main menu to enter the full-screen discovery hall, featuring weekly movies and TV shows with original titles, TMDB ratings, and descriptions.
-- **Network Resilience and SOCKS5 Proxy**: Automatically queries Alcyone local SOCKS5 loopback to route restricted poster domains through proxy, while keeping public domestic sources direct.
-
-### 3. Low-Power TV Rendering Engine & Quiet Background Service (v1.6.1)
-- **O(1) Bounded LRU Texture Pool (`app/pool.js`)**: `Map`-backed pool (8 home covers, 10 discovery items) with coalesced off-thread `decode()`. Preserves adjacent preloaded covers in foreground and automatically shrinks textures on `document.hidden` to free VRAM/RAM for third-party streaming apps; landscape covers decode once instead of twice.
-- **Incremental IPC & Zero Background Contention**: `listApps` (`ifNoneMatch` ETag) and `publicContent` (`ifRevision`) short-circuit unchanged polls (live TV `listApps` payload drops from `59.8 KB` to `107 B`); removes 20s background `luna-send` VPN spawns, filters non-`EV_KEY` input devices, uses async capped logging, and caches weather for 15 minutes. Combined WebView + helper service PSS measures **62.3 MiB** (`48.7 + 13.6 MiB`).
-- **Zero Hidden Overdraw & In-Place DOM Updates**: Suppresses legacy hidden 1080p `.scene:before` wallpaper, removes full-screen cinema CSS filters and excessive `will-change` layers, switches list/cinema focus in `O(1)` with `translate3d`, dirty-checks 10s clock/theme ticks, and updates dialogs in-place without rebuilding DOM trees.
-
-### 4. Safe System Optimization and Kernel RAM Management
-- **Preload Policy Override**: Suppresses background preloads for YouTube (`youtube.leanback.v4`) and LG Channels (`com.webos.app.lgchannels`), while preserving stock `com.webos.app.home` preload.
-- **Safe Daemon Pruning**: Stops non-essential telemetry units and disables vendor ad switches while strictly protecting `sdx` (Settings gear menu), `ss.gateway` (DIAL casting), `connman`, and `alwaysready` (standby power).
-- **One-Click and Idle Kernel Cache Reclamation**: The drawer menu offers a Clean RAM button to drop PageCache and compact memory with root privileges. The idle daemon silently reclaims caches after 5 minutes of idle time on the desktop or screen saver.
-
-### 5. Tailored OLED Aesthetics and Live Weather
-- **Four Distinct Themes**: Features Auto, Dark, Cold-stone Light, and Pure OLED Black.
-- **Live Local Weather**: Reads local weather conditions and dynamically matches theme transitions to sunset and sunrise times.
-- **Stock Screen Saver Preserved**: Follows Route A with zero system directory mounts, keeping the stock `com.webos.app.screensaver` (and its 3-minute OLED burn-in protection) untouched.
-
----
-
-## Interface Preview
-
-| LG Stock Home (Vendor Clutter) | Custom Desktop (Cold-stone Light) |
+| LG Stock Home (Ads & Clutter) | Minimalist Poster Desktop (Clean Cinema Layout) |
 |---|---|
 | [![LG stock home](docs/images/lg-home.png)](docs/images/lg-home.png) | [![Custom desktop](docs/images/poster-home-1.5.3.png)](docs/images/poster-home-1.5.3.png) |
 
 ---
 
+## Why It Feels So Good
+
+### 1. A Gallery-Style Home Screen with Live Movie & Show Posters
+- Highlight an app (Bilibili, YouTube, Netflix, Apple TV, Prime Video, etc.) and the backdrop smoothly switches to high-res trending artwork, automatically cycling to the next title every 10 seconds when idle.
+- Press Right to open the full-screen **Trending Discovery Hall** for weekly top movies and TV shows with ratings and synopses.
+
+### 2. Not Just a Faster Desktop—Your Other TV Apps Speed Up Too
+- TVs have tight shared RAM and CPU. v1.6.1 eliminates hidden background churn: no wasteful polling, incremental data syncing, and automatic texture cleanup whenever you switch to another app. The entire launcher and background helper use just **~62 MB** of RAM combined.
+- Automatically stops heavy vendor preloads and ad promos, plus includes a one-click **Clean RAM** button and silent idle cache cleanup—leaving maximum memory and CPU for the streaming app you're actually watching.
+
+### 3. Effortless Remote Controls for Streaming, PCs & Consoles
+- **Short-press Home**: Jumps straight to the poster desktop.
+- **Long-press Home (~1s)**: Opens LG's stock home screen cleanly (without triggering webOS 26 screen zoom).
+- **Smart App Exit**: Apps opened from the poster desktop return right back to it when you exit.
+- **Frozen App Escape**: Hold **Back (~0.7s)** anytime to force your way back to the desktop.
+- **Remembers Your Last Input**: Powering off on PC / PS5 / Switch brings you straight back to that HDMI port on wake.
+
+### 4. Four Refined Themes + Automatic Sunrise/Sunset Switching
+- Choose **Auto, Dark, Cold-Stone Light, or Pure OLED Black**, synced with local weather and sunrise/sunset times.
+- Keeps LG's native 3-minute OLED burn-in protection screen saver untouched.
+
+---
+
+## Remote Control Cheat Sheet
+
+| Button | Action |
+|---|---|
+| **Short-press Home** | Opens the poster desktop instantly |
+| **Long-press Home (~1s)** | Opens LG's stock home screen |
+| **Right on Main List** | Opens the full-screen Trending Discovery Hall |
+| **Short-press Back in App** | Normal app Back; exits return to the poster desktop |
+| **Long-press Back (~0.7s)** | Emergency return to desktop if an app freezes |
+| **Menu → Clean RAM** | Reclaims extra TV cache memory in one click |
+
+---
+
 ## Quick Start
 
-### Prerequisites
-1. Rooted LG webOS TV with **Homebrew Channel** installed.
-2. SSH service enabled in Homebrew Channel settings (default port 22, public key authentication recommended).
-3. Recommended on TV: enable firmware update blocking (`touch /var/luna/preferences/webosbrew_block_updates`) to prevent silent OTA updates from altering root state.
-4. Local development environment with Python 3.12 and Node.js 22.
+### What You Need
+1. A **rooted** LG webOS TV with **Homebrew Channel** installed (and SSH enabled in its settings).
+2. Recommended: block silent OTA firmware updates on the TV (`touch /var/luna/preferences/webosbrew_block_updates`) so updates don't wipe root.
+3. A computer with Python 3.12 and Node.js 22 (only needed once for installation).
 
-### Installation
-1. Configure connection targets (environment variables take precedence, or use `Host lgtv` in `~/.ssh/config`):
+### Install in 3 Steps
+1. **Point to your TV** (or use `Host lgtv` in `~/.ssh/config`):
    ```sh
    export TV_HOST='192.168.x.x'
    export TV_SSH_KEY='/path/to/your/key'
    ```
-2. Install dependencies and verify native binaries:
+2. **Set up build tools** (first time only):
    ```sh
    npm install --global @webos-tools/cli
    python3 -m venv .venv
    .venv/bin/pip install -r requirements.txt
    python3 scripts/prepare_native.py /path/to/native-artifact
    ```
-3. Build the release package and deploy to the TV:
+3. **Build and deploy to the TV**:
    ```sh
    bash scripts/build.sh
    .venv/bin/python tools/install.py
    ```
-The installer enables the native hook immediately without requiring a reboot. Press Home on the remote to begin.
+No reboot needed—just press Home on your remote.
 
-### Rollback and Mode Switches
-- **Disable custom launcher interception (restore pure stock HOME behavior)**:
-  ```sh
-  .venv/bin/python tools/desktop_mode.py off
-  ```
-- **Re-enable custom launcher (`helper-home` + native hook)**:
-  ```sh
-  .venv/bin/python tools/desktop_mode.py on
-  ```
+### Toggle or Revert Anytime
+```sh
+# Disable and restore LG stock Home completely
+.venv/bin/python tools/desktop_mode.py off
 
----
-
-## Daily Remote Navigation
-
-| Remote Button | Action and Response |
-|---|---|
-| **Short Press Home** | Opens the custom poster desktop without stock Home flash |
-| **Long Press Home (≥ 650ms)** | Opens stock LG Home cleanly without triggering screen zoom |
-| **Short Press Back in App** | Handled natively by the third-party app; apps opened from the custom desktop return to it on exit |
-| **Stuck or Frozen App** | **Hold Back for ~0.7s** to force return to the custom desktop |
-| **Wake from Standby** | Restores the desktop if active before sleep, or preserves physical HDMI inputs |
-| **Right Arrow on Main Menu** | Quick jump to the Trending Cinema discovery hall |
-| **Drawer Menu Clean RAM** | Reclaims kernel PageCache memory and compacts memory fragments |
+# Re-enable the minimalist poster desktop
+.venv/bin/python tools/desktop_mode.py on
+```
 
 ---
 
-## Local Development and Verification
+## Deep-Dive Docs & Development
 
-Run local checks on your computer without connecting to the TV:
+Want the engineering details, benchmarks, or setup guides?
 
+- [Detailed Installation Guide](docs/install.md)
+- [Streaming Catalog & TMDB Setup](docs/streaming-catalog.md)
+- [Architecture & Under-the-Hood Design](docs/architecture.md)
+- [Changelog](CHANGELOG.md)
+- [Hardware Verification & Benchmarks](docs/verification.md)
+- [Project Evolution Record](docs/project-record.md)
+- [Native Binary Checksums](docs/native.md)
+
+Local checks (no TV connection required):
 ```sh
 node --test tests/*.cjs
 python3 -m compileall -q tools scripts
@@ -128,20 +128,6 @@ bash -n scripts/build.sh service/autostart.sh service/optimize.sh
 
 ---
 
-## Architectural Documentation
+## Credits & License
 
-- [Home Interception and Recovery Architecture](docs/architecture.md)
-- [Installation and Deployment Guide](docs/install.md)
-- [Native Dependency Verification and Checksums](docs/native.md)
-- [Streaming Catalog Configuration](docs/streaming-catalog.md)
-- [Hardware Verification and Benchmark Records](docs/verification.md)
-- [Project Evolution Record](docs/project-record.md)
-- [Changelog](CHANGELOG.md)
-
----
-
-## Upstream and Licenses
-
-The frontend originated from webos-vibehack. Native components are inputhookpp and ezinject. Detailed license information and asset attributions are in [Credits](docs/credits.md).
-
-Custom code and launcher enhancements are released under the MIT License in [LICENSE](LICENSE) and [upstream license](licenses/webos-vibehack-MIT.txt). Bundled fonts adhere to SIL OFL 1.1. Native dependencies follow their respective licenses. This project is not affiliated with LG Electronics.
+Built on top of webos-vibehack with native Home interception via inputhookpp and ezinject. See [docs/credits.md](docs/credits.md) for full attributions. Custom code is MIT-licensed ([LICENSE](LICENSE), [licenses/webos-vibehack-MIT.txt](licenses/webos-vibehack-MIT.txt)). Not affiliated with LG Electronics; rooting is performed at the user's own discretion.
