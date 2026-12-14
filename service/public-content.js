@@ -16,7 +16,8 @@ var nativeSources = {
   'com.apple.appletv': ['Apple TV 官方片单', apple]
 };
 var nativeActions = { 'com.biliwebos.app': '查看视频来源', 'youtube.leanback.v4': '查看视频来源', netflix: '查看榜单来源', 'com.apple.appletv': '查看官方介绍' };
-var definitions = {}, tmdb;
+var plexApps = { 'org.xbmc.kodi': true, 'com.beb.plxnative': true, 'tv.plyn.app': true };
+var definitions = {}, tmdb, plex;
 var proxyCache = { at: 0, port: 0, agents: {} };
 function proxyPort() {
   if (Date.now() - proxyCache.at < 30000) return proxyCache.port;
@@ -348,6 +349,9 @@ function cached(def) {
 function syncApps(apps) {
   var revision = '';
   try { var stat = fs.statSync('/var/lib/lg-c5-home/tmdb.json'); revision = stat.mtimeMs + ':' + stat.size; } catch (error) {}
+  var plexRev = '';
+  try { var pstat = fs.statSync('/var/lib/lg-c5-home/plex.json'); plexRev = pstat.mtimeMs + ':' + pstat.size; } catch (error) {}
+  revision = revision + '|' + plexRev;
   var nativeCount = Object.keys(nativeSources).length;
   var sigParts = new Array(apps.length + 1);
   sigParts[0] = String(nativeCount);
@@ -359,11 +363,16 @@ function syncApps(apps) {
   lastAppsSig = appsSig;
   lastConfigRevision = revision;
 
-  var config = tmdb.config(), bindings = typeof tmdb.bindings === 'function' ? tmdb.bindings() : null, next = {}, changed = false;
+  var config = tmdb.config(), plexConfig = plex ? plex.config() : { configured: false }, bindings = typeof tmdb.bindings === 'function' ? tmdb.bindings() : null, next = {}, changed = false;
   apps.forEach(function (app) {
     var def;
     if (nativeSources[app.id]) {
       def = { cacheKey: app.id, ttl: 900000, enabled: true, fetch: nativeSources[app.id][1], meta: { label: nativeSources[app.id][0], sourceActionLabel: nativeActions[app.id], credits: app.id === 'netflix' ? [{ name: 'TVmaze', url: 'https://www.tvmaze.com/' }] : [] } };
+    } else if (plex && plexConfig.configured && plexApps[app.id]) {
+      def = { revision: plexRev, cacheKey: 'plex.lan', ttl: 300000, enabled: true,
+        fetch: function () { return plex.fetch(); },
+        meta: { label: 'Windows Plex · 私人片库', sourceActionLabel: '本地家庭影院', configured: true,
+          credits: [{ name: 'Plex', url: 'https://www.plex.tv/' }] } };
     } else {
       var platform = tmdb.resolve(app, bindings);
       if (!platform) return;
@@ -418,7 +427,7 @@ function refresh(force) {
     } catch (error) {
       if (definitions[id] !== def) return;
       retries[id] = Date.now() + 300000; providers[id].status = providers[id].items.length ? 'cached' : 'unavailable';
-      var errors = { TMDB_NOT_CONFIGURED: '尚未配置影视资料源', TMDB_AUTH_FAILED: '影视资料源凭据无效', TMDB_PLATFORM_UNAVAILABLE: '当前地区暂无该平台片库' };
+      var errors = { TMDB_NOT_CONFIGURED: '尚未配置影视资料源', TMDB_AUTH_FAILED: '影视资料源凭据无效', TMDB_PLATFORM_UNAVAILABLE: '当前地区暂无该平台片库', PLEX_NOT_CONFIGURED: '尚未配置局域网 Plex', PLEX_AUTH_FAILED: 'Plex Token 无效' };
       providers[id].error = errors[error.code] || (providers[id].items.length ? '刷新失败，保留上次内容' : '暂时无法获取内容');
       bumpRevision();
     }
@@ -427,6 +436,7 @@ function refresh(force) {
 exports.register = function (service) {
   fs.mkdirSync(cacheDir, { recursive: true });
   tmdb = require('./tmdb').create({ configPath: '/var/lib/lg-c5-home/tmdb.json', request: request, image: image });
+  try { plex = require('./plex').create({ configPath: '/var/lib/lg-c5-home/plex.json', cacheDir: cacheDir }); } catch (error) { plex = null; }
   service.register('publicContent', function (message) {
     if (ALLOWED.indexOf(message.sender) < 0) return message.respond({ returnValue: false, errorText: 'Caller not allowed' });
     var payload = message.payload || {};

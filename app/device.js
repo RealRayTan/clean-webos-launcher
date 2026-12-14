@@ -38,6 +38,9 @@
     vpnStatus: function (done, force) {
       call('luna://com.gathin.tvhome.service/vpnStatus', force ? { force: true } : {}, done);
     },
+    vpnSetAutostart: function (enabled, done) {
+      call('luna://com.gathin.tvhome.service/vpnSetAutostart', { enabled: !!enabled }, done);
+    },
     loadState: function (done) { call('luna://com.gathin.tvhome.service/loadState', {}, done); },
     saveState: function (state, done) { call('luna://com.gathin.tvhome.service/saveState', { state: state }, done || function () {}); },
     cleanRam: function (done) { call('luna://com.gathin.tvhome.service/cleanRam', {}, done); },

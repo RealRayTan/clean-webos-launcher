@@ -10,7 +10,7 @@ var stateFile = path.join(stateDir, 'app-state.json');
 function valid(state) {
   if (!state || typeof state !== 'object') return false;
   if (['auto', 'light', 'dark', 'oled'].indexOf(state.theme) < 0) return false;
-  if (['valley', 'peaks', 'plain'].indexOf(state.wallpaper) < 0) return false;
+  if (['ambient', 'valley', 'peaks', 'plain'].indexOf(state.wallpaper) < 0) return false;
   if (!Array.isArray(state.apps) || state.apps.length > 60) return false;
   var seen = Object.create(null);
   for (var i = 0; i < state.apps.length; i++) {

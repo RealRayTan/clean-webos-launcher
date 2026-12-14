@@ -78,11 +78,16 @@ body {
 .scene[data-cinema-open="true"] .cover,
 .scene[data-cinema-open="true"] .cover-top,
 .scene[data-cinema-open="true"] .cover-bottom,
+.scene[data-cinema-open="true"] .ambient-stage,
 .scene[data-cinema-open="true"] .list,
 .scene[data-cinema-open="true"] .top-right,
 .scene[data-cinema-open="true"] .wordmark,
 .scene[data-cinema-open="true"] .caption,
 .scene[data-cinema-open="true"] .menu {
+  visibility: hidden;
+}
+
+.scene[data-dialog-open="true"] .ambient-stage {
   visibility: hidden;
 }
 
@@ -868,3 +873,151 @@ body[data-scheme="hero"] .cover-layer.is-portrait .cover-card {
 .device-note{color:var(--muted);font-size:17px;line-height:1.3}
 .device-cycle{margin-left:auto;color:var(--muted);font-size:18px;white-space:nowrap;letter-spacing:.2px}
 .list-item.device-row{gap:16px}
+
+/* Plan A: Minimal OLED / ambient brand stage for non-feed items (zero blur, pure static CSS gradient). */
+.ambient-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  contain: layout style paint;
+  transform: translateZ(0);
+  transition: opacity 260ms cubic-bezier(.4, 0, .2, 1), visibility 0s linear 260ms;
+  --stage-accent: #7aa2f7;
+  --stage-glow: rgba(122, 162, 247, .18);
+  --stage-glow-soft: rgba(122, 162, 247, .06);
+}
+
+.scene[data-stage="ambient"] .ambient-stage {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 280ms cubic-bezier(.4, 0, .2, 1), visibility 0s linear 0s;
+}
+
+.scene[data-stage="ambient"] .cover {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.scene[data-stage="ambient"] .cover-top,
+.scene[data-stage="ambient"] .cover-bottom,
+.scene[data-stage="ambient"] .caption {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.ambient-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 74% 48%, var(--stage-glow) 0%, var(--stage-glow-soft) 34%, transparent 66%);
+}
+
+.ambient-panel {
+  position: absolute;
+  right: 112px;
+  top: 50%;
+  transform: translate3d(0, -46%, 0);
+  width: 780px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  gap: 18px;
+}
+
+.ambient-emblem {
+  width: 96px;
+  height: 96px;
+  border-radius: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: var(--stage-accent);
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.ambient-emblem img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+  opacity: .92;
+}
+
+.ambient-emblem.has-installed img {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  filter: none;
+  opacity: 1;
+}
+
+.ambient-kicker {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--stage-accent);
+}
+
+.ambient-title {
+  margin: 0;
+  font-size: 64px;
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -1.5px;
+  color: var(--ink);
+}
+
+.ambient-desc {
+  margin: 0;
+  max-width: 640px;
+  font-size: 22px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.ambient-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.ambient-pill {
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 16px;
+  letter-spacing: .6px;
+  color: rgba(242, 242, 242, .84);
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .12);
+}
+
+.scene[data-theme="light"] .ambient-emblem {
+  background: rgba(28, 33, 36, .06);
+  border-color: rgba(28, 33, 36, .14);
+}
+
+.scene[data-theme="light"] .ambient-emblem img {
+  filter: brightness(0);
+  opacity: .84;
+}
+
+.scene[data-theme="light"] .ambient-emblem.has-installed img {
+  filter: none;
+  opacity: 1;
+}
+
+.scene[data-theme="light"] .ambient-pill {
+  color: var(--ink);
+  background: rgba(28, 33, 36, .06);
+  border-color: rgba(28, 33, 36, .14);
+}

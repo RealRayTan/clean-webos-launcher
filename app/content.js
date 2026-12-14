@@ -12,7 +12,10 @@
     'youtube.leanback.v4': { name: 'YouTube', detail: 'NASA 频道精选', asset: 'youtube.svg' },
     netflix: { name: 'Netflix', detail: '全球周榜精选', asset: 'netflix.svg' },
     'com.apple.appletv': { name: 'Apple TV', detail: '官方精品片单', asset: 'appletv.svg' },
-    amazon: { name: 'Prime Video', detail: 'TMDB 精选片库', mark: 'PV' }
+    amazon: { name: 'Prime Video', detail: 'TMDB 精选片库', mark: 'PV' },
+    'org.xbmc.kodi': { name: 'Kodi', detail: 'Windows Plex 私人片库', mark: 'KD' },
+    'com.beb.plxnative': { name: 'PlxNative', detail: 'Windows Plex 私人片库', mark: 'PX' },
+    'tv.plyn.app': { name: 'Plyn', detail: 'Windows Plex 私人片库', mark: 'PL' }
   };
 
   function updateSourcesUI() {

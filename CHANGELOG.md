@@ -1,5 +1,26 @@
 # 版本变化
 
+## 1.7.1 — 2026-12-14
+
+- **VPN 开机/唤醒自动连接开关与快速滑动防卡顿优化**：
+  - `service/app-catalog.js` & `app/device.js` & `app/app.js`：`vpnStatus` 同步返回 Alcyone 的 `autostart` 状态；新增 `vpnSetAutostart` 接口并在桌面「设置 → 系统」提供「开机自动连接 VPN（开启/关闭）」开关，直接联动 Alcyone 原生开机 `init.d` 与休眠唤醒自动重连守护（不读取任何节点或凭据）。
+  - `app/app.js` & `app/poster.css`：针对电视低内存与遥控器连按间隔（~160ms）引发的偶发掉帧，将封面防抖阈值由 `120ms` 提升至 `240ms`、离屏预加载恢复延迟分离至 `650ms`，并对 `renderAmbientStage()` 增加脏键跳过与 `.ambient-stage` `contain: layout style paint` 图层隔离，避免快速上下滑动期间误触发 1080p 图像解码与 DOM 重建。
+
+## 1.7.0 — 2026-12-14
+
+- **桌面默认空态与影音剧照三合一升级（A + B + C 无缝递进降级）**：
+  - **方案 A（OLED 极简专属舞台）**：`app/index.html`、`app/poster.css` 与 `app/app.js` 新增 `.ambient-stage`（纯 CSS 静态径向品牌光晕 + 专属徽标/标题/状态胶囊，零高斯模糊、零几何内联样式），选中「电脑 HDMI 4 / Homebrew / Spotify / Apps / 桌面」等无片单应用时彻底告别突兀的风景壁纸；外观设置新增「极简舞台」背景项（`service/app-state.js` 同步兼容 `ambient` 状态），OLED 主题下开箱自动生效。
+  - **方案 B（TMDB 影院剧照复用）**：焦点停在 `Kodi` / `PlxNative` / `Plyn` 时，默认自动轮播后台已缓存的 TMDB 本周热门电影 1080p 剧照（零新增请求、零额外显存）。
+  - **方案 C（Windows 局域网 Plex 私人片库直连）**：新增 `service/plex.js`、`tools/configure-plex.py` 并接入 `service/public-content.js`——支持通过局域网私密配置（`/var/lib/lg-c5-home/plex.json`，0600 权限，Token 仅经 `X-Plex-Token` 请求头发送、绝不泄露或入库）拉取 Windows Plex 的「继续观看 / 最近添加」1080p 剧照；电脑离线时自动降级回方案 B → 方案 A。
+  - 新增 `tests/test-plex-and-stage.cjs` 验证局域网安全校验、剧照缓存不泄露 Token 与零模糊规范。
+
+## 1.6.2 — 2026-12-14
+
+- **修复「编辑桌面」应用列表不全、弹窗无法滚动与已卸载应用残留问题**：
+  - `service/app-catalog.js`：`listApps` 同时查询 `luna://com.webos.applicationManager/listLaunchPoints` 与 `luna://com.webos.applicationManager/listApps` 并做交叉校验——自动剔除已卸载或 `type: "stub"` 的预装流媒体占位卡片（如已卸载的 Apple TV / Netflix / Prime Video），同时补全 `listLaunchPoints` 遗漏的可见已安装第三方/自制应用（如 Kodi），并支持结合 `folderPath` 解析相对图标路径。
+  - `app/app.js`：修正 `keepPanelFocusVisible()` 滚动目标为实际溢出的 `.dialog` 容器（`panel.scrollTop`）并在打开弹窗时重置滚动位置，解决应用较多时遥控器下翻看不到后续应用的问题；从设置/菜单/快捷键进入「编辑桌面」时自动刷新应用列表；刷新成功后自动清理 `state.apps` 中已卸载的残留应用 ID，并不再在「编辑桌面」和「调整首页顺序」中重新塞入已卸载条目。
+  - `tests/test-app-catalog.cjs`：新增已卸载占位剔除、第三方已安装应用补全及前端弹窗滚动/清理回归测试。
+
 ## 1.6.1 — 2026-12-13
 
 - **后端 I/O、缓存与增量 IPC 重构（消除后台整机资源争抢）**：

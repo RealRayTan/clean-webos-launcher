@@ -7,6 +7,8 @@
   var panelButtons = Array.prototype.slice.call(panelEl.querySelectorAll('.menu-item'));
   var layers = [$('layerA'), $('layerB')], backgrounds = [$('bgA'), $('bgB')], cards = [$('cardA'), $('cardB')];
   var clockEl = $('clock'), dateEl = $('date'), captionTitle = $('captionTitle'), captionText = $('captionText');
+  var ambientStageEl = $('ambientStage'), ambientEmblemEl = $('ambientEmblem'), ambientKickerEl = $('ambientKicker');
+  var ambientTitleEl = $('ambientTitle'), ambientDescEl = $('ambientDesc'), ambientPillsEl = $('ambientPills');
   var weatherIconEl = $('weatherIcon'), weatherTempEl = $('weatherTemp'), weatherDescEl = $('weatherDesc');
   var trendingBtnEl = $('trendingBtn'), weatherEl = $('weather'), themeBtnEl = $('theme');
   var toastEl = $('toast'), dialogTitleEl = $('dialog-title'), closeBtnEl = $('close'), vpnLabelEl = $('vpnLabel');
@@ -50,16 +52,22 @@
   function isVpnId(id) { return id === 'com.alcyone.vpn.singbox' || id === 'com.alcyone.vpn'; }
   function hasVpn() { return vpnInstalled || !!catalog.filter(function (app) { return isVpnId(app.id); })[0]; }
   var defaults = ['com.biliwebos.app', 'youtube.leanback.v4', 'netflix', 'com.beb.plxnative', 'com.apple.appletv'];
+  var cinemaFallbackIds = { 'org.xbmc.kodi': true, 'com.beb.plxnative': true, 'tv.plyn.app': true };
   var brands = {
-    'com.biliwebos.app': { name: '哔哩哔哩', subtitle: '视频与番剧', icon: 'bilibili.svg', style: 'bili' },
-    'youtube.leanback.v4': { name: 'YouTube', icon: 'youtube.svg', style: 'youtube' },
-    netflix: { name: 'Netflix', icon: 'netflix.svg', style: 'netflix' },
-    'com.beb.plxnative': { name: 'PlxNative', style: 'plx' },
-    'com.apple.appletv': { name: 'Apple TV', icon: 'appletv.svg', style: 'apple' },
-    amazon: { name: 'Prime Video', style: 'prime' },
-    'com.alcyone.vpn.singbox': { name: 'Alcyone', subtitle: 'VPN', style: 'alcyone' },
-    'org.webosbrew.hbchannel': { name: 'Homebrew', subtitle: 'Channel', style: 'homebrew' },
-    'com.webos.app.home': { name: '桌面', subtitle: '主屏幕', style: 'generic' }
+    'com.biliwebos.app': { name: '哔哩哔哩', subtitle: '视频与番剧', icon: 'bilibili.svg', style: 'bili', accent: '#FB7299', glow: 'rgba(251, 114, 153, .18)', glowSoft: 'rgba(251, 114, 153, .05)' },
+    'youtube.leanback.v4': { name: 'YouTube', icon: 'youtube.svg', style: 'youtube', accent: '#FF4E45', glow: 'rgba(255, 78, 69, .18)', glowSoft: 'rgba(255, 78, 69, .05)' },
+    netflix: { name: 'Netflix', icon: 'netflix.svg', style: 'netflix', accent: '#E50914', glow: 'rgba(229, 9, 20, .18)', glowSoft: 'rgba(229, 9, 20, .05)' },
+    'com.beb.plxnative': { name: 'PlxNative', subtitle: 'Plex 原生客户端', style: 'plx', accent: '#E5A00D', glow: 'rgba(229, 160, 13, .20)', glowSoft: 'rgba(229, 160, 13, .06)', pills: ['4K · HDR', '局域网串流', '按确认启动'] },
+    'tv.plyn.app': { name: 'Plyn', subtitle: 'Plex 原生客户端', style: 'plx', accent: '#E5A00D', glow: 'rgba(229, 160, 13, .20)', glowSoft: 'rgba(229, 160, 13, .06)', pills: ['4K · HDR', '局域网串流', '按确认启动'] },
+    'org.xbmc.kodi': { name: 'Kodi', subtitle: '本地与云盘家庭影院', style: 'kodi', accent: '#12B2E7', glow: 'rgba(18, 178, 231, .20)', glowSoft: 'rgba(18, 178, 231, .06)', pills: ['4K Remux', '杜比视界 · 7.1 软解', '按确认启动'] },
+    'com.apple.appletv': { name: 'Apple TV', icon: 'appletv.svg', style: 'apple', accent: '#A8B3C2', glow: 'rgba(168, 179, 194, .16)', glowSoft: 'rgba(168, 179, 194, .05)' },
+    amazon: { name: 'Prime Video', style: 'prime', accent: '#00A8E1', glow: 'rgba(0, 168, 225, .18)', glowSoft: 'rgba(0, 168, 225, .05)' },
+    'com.alcyone.vpn.singbox': { name: 'Alcyone', subtitle: 'VPN', style: 'alcyone', accent: '#38BDF8', glow: 'rgba(56, 189, 248, .16)', glowSoft: 'rgba(56, 189, 248, .05)' },
+    'org.webosbrew.hbchannel': { name: 'Homebrew', subtitle: 'webOS 自制应用商店', style: 'homebrew', accent: '#F97316', glow: 'rgba(249, 115, 22, .18)', glowSoft: 'rgba(249, 115, 22, .05)', pills: ['Homebrew Channel', '系统服务管理', '按确认启动'] },
+    'spotify-beehive': { name: 'Spotify', subtitle: '音乐与播客', style: 'spotify', accent: '#1DB954', glow: 'rgba(29, 185, 84, .20)', glowSoft: 'rgba(29, 185, 84, .06)', pills: ['音乐与播客', '按确认启动'] },
+    'twitch.adamffdev.v1': { name: 'Twitch', subtitle: '游戏与电竞直播', style: 'twitch', accent: '#9146FF', glow: 'rgba(145, 70, 255, .20)', glowSoft: 'rgba(145, 70, 255, .06)', pills: ['AdFree', '直播平台', '按确认启动'] },
+    'com.webos.app.discovery': { name: 'Apps', subtitle: 'LG 官方应用商店', style: 'store', accent: '#4FAA6E', glow: 'rgba(79, 170, 110, .18)', glowSoft: 'rgba(79, 170, 110, .05)', pills: ['webOS 应用商店', '按确认启动'] },
+    'com.webos.app.home': { name: '桌面', subtitle: 'LG 原厂主屏幕', style: 'generic', accent: '#94A3B8', glow: 'rgba(148, 163, 184, .16)', glowSoft: 'rgba(148, 163, 184, .05)', pills: ['原厂系统桌面', '长按 HOME 也可直达'] }
   };
   var contentHints = {
     'com.biliwebos.app': '正在读取公开热门',
@@ -113,11 +121,11 @@
     catalogHash = localStorage.getItem('tvhome.catalog.hash') || '';
   } catch (error) {}
   rebuildCatalogIndex();
-  var state = { theme: 'auto', wallpaper: 'valley', apps: defaults.slice(), lastFocus: 'computer', devices: {} };
+  var state = { theme: 'auto', wallpaper: 'ambient', apps: defaults.slice(), lastFocus: 'computer', devices: {} };
   var hasLocalState = false;
   try {
     var saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved && ['auto', 'light', 'dark', 'oled'].indexOf(saved.theme) >= 0 && ['valley', 'peaks', 'plain'].indexOf(saved.wallpaper) >= 0 && Array.isArray(saved.apps)) {
+    if (saved && ['auto', 'light', 'dark', 'oled'].indexOf(saved.theme) >= 0 && ['ambient', 'valley', 'peaks', 'plain'].indexOf(saved.wallpaper) >= 0 && Array.isArray(saved.apps)) {
       hasLocalState = true;
       state = { theme: saved.theme, wallpaper: saved.wallpaper, apps: saved.apps.filter(function (id, i, all) { return typeof id === 'string' && /^[A-Za-z0-9_.-]+$/.test(id) && all.indexOf(id) === i; }), lastFocus: saved.lastFocus || 'computer', devices: cleanDevices(saved.devices) };
     } else {
@@ -130,12 +138,13 @@
   } catch (error) {}
   var items = [], index = 0, prevListIndex = -1, zone = 'list', menuIndex = 0, offset = 0, topRightIndex = 0;
   var frontIndex = 0, frontImage = '', coverKey = '', pending = null, fadeTimer = 0, requestId = 0;
-  var rowNodes = [], coverDebounceTimer = 0, carouselTimer = 0, subIndex = 0;
-  var COVER_FADE_MS = 600;
+  var rowNodes = [], coverDebounceTimer = 0, preloadResumeTimer = 0, carouselTimer = 0, subIndex = 0;
+  var COVER_FADE_MS = 600, COVER_DEBOUNCE_MS = 240, PRELOAD_RESUME_MS = 650;
+  var lastAmbientKey = '';
   var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   var dialogType = '', returnZone = 'list', loadingApps = false, lastLaunch = 0, toastTimer;
   var okDown = false, okTarget = null, orderDraft = null, movingId = null;
-  var vpnRequest = 0, lastVpnRefreshAt = 0;
+  var vpnRequest = 0, lastVpnRefreshAt = 0, vpnAutostart = null;
   var lastEffectiveTheme = '', lastAppliedWallpaper = '', lastThemeAria = '', lastClockTime = '', lastClockDate = '';
   document.body.classList.toggle('on-tv', TVDevice.available);
 
@@ -153,7 +162,7 @@
   }
   function adoptState(saved) {
     if (!saved || ['auto', 'light', 'dark', 'oled'].indexOf(saved.theme) < 0 ||
-        ['valley', 'peaks', 'plain'].indexOf(saved.wallpaper) < 0 || !Array.isArray(saved.apps)) return;
+        ['ambient', 'valley', 'peaks', 'plain'].indexOf(saved.wallpaper) < 0 || !Array.isArray(saved.apps)) return;
     var apps = saved.apps.filter(function (id, i, all) {
       return typeof id === 'string' && /^[A-Za-z0-9_.-]+$/.test(id) && all.indexOf(id) === i;
     });
@@ -285,12 +294,15 @@
     updateList();
     if (zoneChanged) updateZones();
     clearTimeout(coverDebounceTimer);
+    clearTimeout(preloadResumeTimer);
     resetCarousel();
     preloadQueue.pause();
     coverDebounceTimer = setTimeout(function () {
       updateCoverImmediate();
+    }, COVER_DEBOUNCE_MS);
+    preloadResumeTimer = setTimeout(function () {
       preloadQueue.resume();
-    }, 120);
+    }, PRELOAD_RESUME_MS);
   }
   function updateList() {
     offset = Math.max(0, Math.min(index - 3, items.length - 6));
@@ -570,22 +582,102 @@
   cinemaTabMovie.onclick = function () { switchCinemaTab('movie'); };
   cinemaTabTv.onclick = function () { switchCinemaTab('tv'); };
 
+  function contentItemsFor(app) {
+    if (!app || !window.PublicContent) return [];
+    var list = PublicContent.items(app.id);
+    if (list && list.length) return list;
+    if (cinemaFallbackIds[app.id] && typeof PublicContent.trending === 'function') {
+      var trend = PublicContent.trending('movie');
+      if (trend && Array.isArray(trend.items) && trend.items.length) {
+        return trend.items.filter(function (m) { return m && m.backdrop; }).map(function (m) {
+          var meta = [m.score, m.genre].filter(Boolean).join(' · ');
+          return {
+            image: m.backdrop,
+            title: m.title,
+            subtitle: app.name + ' · TMDB 本周热门',
+            description: meta ? (meta + (m.overview ? ' · ' + m.overview : '')) : (m.overview || '')
+          };
+        });
+      }
+    }
+    return [];
+  }
   function contentFor(app, itemOffset) {
-    var list = window.PublicContent ? PublicContent.items(app.id) : [];
+    var list = contentItemsFor(app);
     if (!list || !list.length) return null;
     var idx = (itemOffset != null ? itemOffset : subIndex) % list.length;
     return list[idx];
   }
+  function useAmbientForEmpty() {
+    return state.wallpaper === 'ambient' || state.wallpaper === 'plain' || scene.dataset.theme === 'oled';
+  }
+  function hexToRgba(hex, alpha) {
+    if (typeof hex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(hex)) return '';
+    var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+    return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
+  }
+  function renderAmbientStage(app) {
+    if (!ambientStageEl) return;
+    var brand = brands[app.id] || {};
+    var nextKey = app.id + '|' + (app.name || '') + '|' + (app.meta || '') + '|' + (app.badge || '') + '|' + (app.installedIcon ? '1' : '0');
+    if (nextKey === lastAmbientKey) return;
+    lastAmbientKey = nextKey;
+    var accent = brand.accent || app.badgeColor || '#7AA2F7';
+    var glow = brand.glow || hexToRgba(accent, 0.18) || 'rgba(122, 162, 247, .18)';
+    var glowSoft = brand.glowSoft || hexToRgba(accent, 0.05) || 'rgba(122, 162, 247, .05)';
+    ambientStageEl.style.setProperty('--stage-accent', accent);
+    ambientStageEl.style.setProperty('--stage-glow', glow);
+    ambientStageEl.style.setProperty('--stage-glow-soft', glowSoft);
+    if (ambientEmblemEl) {
+      ambientEmblemEl.innerHTML = '';
+      ambientEmblemEl.classList.toggle('has-installed', !app.icon && !!app.installedIcon && !app.badge);
+      if (app.badge) {
+        ambientEmblemEl.textContent = app.badge;
+      } else if (app.icon) {
+        ambientEmblemEl.appendChild(icon(app.icon));
+      } else if (app.installedIcon) {
+        var img = document.createElement('img');
+        img.src = app.installedIcon;
+        img.alt = '';
+        ambientEmblemEl.appendChild(img);
+      } else {
+        ambientEmblemEl.textContent = (app.name || '?').slice(0, 2).toUpperCase();
+      }
+    }
+    if (ambientKickerEl) {
+      ambientKickerEl.textContent = app.id === computer ? (app.meta || 'HDMI 4') + ' · 物理输入源' : (brand.subtitle || app.meta || '已安装应用');
+    }
+    if (ambientTitleEl) ambientTitleEl.textContent = app.name || '';
+    if (ambientDescEl) {
+      ambientDescEl.textContent = app.id === computer
+        ? (app.desc || '切换到电脑输入源')
+        : (contentHints[app.id] || brand.subtitle || '按确认键打开应用');
+    }
+    if (ambientPillsEl) {
+      ambientPillsEl.innerHTML = '';
+      var pills = app.id === computer
+        ? [app.meta || 'HDMI 4', app.badge ? (app.badge + ' 设备') : '外部信号', '按确认切换']
+        : (Array.isArray(brand.pills) && brand.pills.length ? brand.pills : [app.meta || 'webOS 应用', '按确认启动']);
+      for (var p = 0; p < pills.length; p++) {
+        if (!pills[p]) continue;
+        var pill = document.createElement('span');
+        pill.className = 'ambient-pill';
+        pill.textContent = pills[p];
+        ambientPillsEl.appendChild(pill);
+      }
+    }
+  }
   function coverState() {
     var app = items[index] || { id: computer, name: '电脑', meta: 'HDMI 4', fallback: wallpaperSrc(), desc: '切换到电脑输入源' };
     var item = contentFor(app);
-    var src = item && item.image ? item.image : (app.fallback || wallpaperSrc());
+    var isAmbient = !item && useAmbientForEmpty();
+    var src = item && item.image ? item.image : (isAmbient ? '' : (app.fallback || wallpaperSrc()));
     var title = item ? item.title : app.name + (app.meta ? ' · ' + app.meta : '');
     var text;
     if (item) text = item.description || item.subtitle || '';
     else if (app.id === computer) text = '切换到电脑输入源';
     else text = contentHints[app.id] || app.subtitle || '打开应用';
-    return { app: app, item: item, src: src, title: title, text: text };
+    return { app: app, item: item, isAmbient: isAmbient, src: src, title: title, text: text };
   }
   function setCaption(title, text) {
     if (captionTitle.textContent === title && captionText.textContent === text) return;
@@ -621,7 +713,7 @@
     clearTimeout(carouselTimer);
     if (document.hidden || !overlay.hidden || zone !== 'list') return;
     var app = items[index];
-    var list = (app && window.PublicContent) ? PublicContent.items(app.id) : [];
+    var list = contentItemsFor(app);
     if (!list || list.length <= 1) return;
     carouselTimer = setTimeout(function () {
       if (document.hidden || !overlay.hidden || zone !== 'list') return;
@@ -638,7 +730,7 @@
   function updateCoverImmediate() {
     schedulePreload();
     var next = coverState();
-    var key = next.app.id + '|' + next.src + '|' + next.title + '|' + next.text;
+    var key = next.app.id + '|' + (next.isAmbient ? 'ambient' : next.src) + '|' + next.title + '|' + next.text;
     if (key === coverKey) return;
     coverKey = key;
     goTo(next);
@@ -752,6 +844,14 @@
     loadMedia(incomingIndex, cover, id, function (card, imgRef) { if (id !== requestId) return; markMedia(incoming, card, imgRef); });
   }
   function goTo(cover) {
+    if (cover.isAmbient) {
+      clearTimeout(fadeTimer); fadeTimer = 0;
+      pending = null; ++requestId;
+      renderAmbientStage(cover.app);
+      scene.dataset.stage = 'ambient';
+      return;
+    }
+    delete scene.dataset.stage;
     if (pending) {
       if (cover.src === pending.image) { setCaption(cover.title, cover.text); return; }
       if (cover.src === frontImage) {
@@ -793,10 +893,13 @@
     if (target) target.focus({ preventScroll: true });
   }
   function keepPanelFocusVisible(target) {
-    if (overlay.hidden || !body.contains(target)) return;
-    var a = target.getBoundingClientRect(), b = body.getBoundingClientRect(), scale = b.width / body.offsetWidth;
-    if (a.top < b.top + 20 * scale) body.scrollTop += (a.top - b.top) / scale - 20;
-    else if (a.bottom > b.bottom - 20 * scale) body.scrollTop += (a.bottom - b.bottom) / scale + 20;
+    if (overlay.hidden || !panel.contains(target)) return;
+    var a = target.getBoundingClientRect(), b = panel.getBoundingClientRect();
+    if (!panel.offsetWidth) return;
+    var scale = b.width / panel.offsetWidth;
+    if (!scale) return;
+    if (a.top < b.top + 24 * scale) panel.scrollTop += (a.top - b.top) / scale - 24;
+    else if (a.bottom > b.bottom - 24 * scale) panel.scrollTop += (a.bottom - b.bottom) / scale + 24;
   }
   function moveFocus(key) {
     if (overlay.hidden) return;
@@ -825,6 +928,12 @@
     if (best) { best.focus({ preventScroll: true }); keepPanelFocusVisible(best); }
   }
   function resetKeys() { okDown = false; okTarget = null; }
+  function pruneRemovedApps() {
+    if (!catalog.length) return false;
+    var pruned = state.apps.filter(function (id) { return !isVpnId(id) && !!installed(id); });
+    if (pruned.length === state.apps.length) return false;
+    return commit({ apps: pruned });
+  }
   function refreshApps(notify) {
     if (!TVDevice.available) { if (notify) toast('浏览器使用本地应用快照，请在电视上刷新'); return; }
     if (loadingApps) return;
@@ -833,15 +942,19 @@
       loadingApps = false;
       if (!result || !result.returnValue) { if (notify) toast('刷新失败，保留原有列表'); return; }
       if (result.vpnInstalled !== undefined) vpnInstalled = !!result.vpnInstalled;
+      var key = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.key;
+      var selected = items[index] && items[index].id;
       if (result.unchanged === true) {
         if (result.hash) catalogHash = result.hash;
+        if (pruneRemovedApps() && !document.hidden) {
+          renderList(selected || state.lastFocus);
+          if (dialogType === 'all' || dialogType === 'manage' || dialogType === 'order') openDialog(dialogType, key);
+        }
         if (notify) toast('应用列表已是最新');
         return;
       }
       var next = sanitizeApps(result.apps);
       if (!next || !next.length) { if (notify) toast('刷新失败，保留原有列表'); return; }
-      var key = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.key;
-      var selected = items[index] && items[index].id;
       var nextJson = JSON.stringify(next);
       var changed = nextJson !== lastCatalogJson;
       if (result.hash) {
@@ -853,10 +966,11 @@
         lastCatalogJson = nextJson;
         rebuildCatalogIndex();
         try { localStorage.setItem('tvhome.catalog', nextJson); } catch (error) {}
-        if (!document.hidden) {
-          renderList(selected || key || state.lastFocus);
-          if (dialogType === 'all' || dialogType === 'manage') openDialog(dialogType, key);
-        }
+      }
+      var prunedChanged = pruneRemovedApps();
+      if ((changed || prunedChanged) && !document.hidden) {
+        renderList(selected || key || state.lastFocus);
+        if (dialogType === 'all' || dialogType === 'manage' || dialogType === 'order') openDialog(dialogType, key);
       }
       refreshVpn(false);
       if (notify) toast('已刷新应用列表');
@@ -872,7 +986,18 @@
     var request = ++vpnRequest;
     TVDevice.vpnStatus(function (result) {
       if (request !== vpnRequest || document.hidden) return;
+      if (result.returnValue && typeof result.autostart === 'boolean') vpnAutostart = result.autostart;
       vpnLabelEl.textContent = !result.returnValue ? 'VPN 状态暂不可用' : result.connected ? 'VPN 已连接' : 'VPN 未连接';
+      if (dialogType === 'settings' && typeof vpnAutostart === 'boolean') {
+        var onBtn = body.querySelector('[data-key="vpn-auto-on"]');
+        var offBtn = body.querySelector('[data-key="vpn-auto-off"]');
+        if (onBtn && offBtn) {
+          onBtn.classList.toggle('selected', vpnAutostart === true);
+          onBtn.setAttribute('aria-pressed', String(vpnAutostart === true));
+          offBtn.classList.toggle('selected', vpnAutostart === false);
+          offBtn.setAttribute('aria-pressed', String(vpnAutostart === false));
+        }
+      }
     }, !!force);
   }
   function launch(id, params) {
@@ -895,7 +1020,7 @@
     clearTimeout(carouselTimer);
     if (overlay.hidden) returnZone = zone;
     scene.dataset.dialogOpen = 'true';
-    overlay.hidden = false; dialogType = type; body.innerHTML = ''; body.scrollTop = 0; panel.dataset.view = type;
+    overlay.hidden = false; dialogType = type; body.innerHTML = ''; body.scrollTop = 0; panel.scrollTop = 0; panel.dataset.view = type;
     dialogTitleEl.textContent = { all: '全部应用', manage: '编辑桌面', order: '调整首页顺序', settings: '设置', sources: '内容来源', inputs: '选择输入源', devices: '输入源标签', weather: '天气与日落' }[type];
     if (type === 'all' || type === 'manage') renderCatalog(type === 'manage');
     if (type === 'settings') renderSettings();
@@ -914,11 +1039,10 @@
     paragraph(manage ? '选择常用应用' : '选择应用打开；安装新应用后可以刷新列表。');
     var bar = document.createElement('div'); bar.className = 'choice-group'; bar.style.marginBottom = '24px'; body.appendChild(bar);
     if (manage) bar.appendChild(button('调整首页顺序', 'choice', 'reorder', function () { orderDraft = null; movingId = null; openDialog('order'); }));
-    else bar.appendChild(button('编辑桌面', 'choice', 'manage', function () { openDialog('manage'); }));
+    else bar.appendChild(button('编辑桌面', 'choice', 'manage', function () { openDialog('manage'); refreshApps(false); }));
     bar.appendChild(button('刷新应用', 'choice', 'refresh', function () { refreshApps(true); }));
     var list = document.createElement('div'); list.className = 'app-list';
     var rows = catalog.filter(function (app) { return !isVpnId(app.id); });
-    if (manage) state.apps.forEach(function (id) { if (!isVpnId(id) && !installed(id)) rows.push({ id: id, title: appInfo(id).name + '（暂不可用）' }); });
     var selectedSet = Object.create(null);
     for (var s = 0; s < state.apps.length; s++) selectedSet[state.apps[s]] = true;
     var frag = document.createDocumentFragment();
@@ -964,18 +1088,19 @@
     var list = document.createElement('div'); list.className = 'order-list';
     orderListEl = list;
     var frag = document.createDocumentFragment();
-    (orderDraft || state.apps).filter(function (id) { return !isVpnId(id); }).forEach(function (id, i) {
+    var orderedIds = (orderDraft || state.apps).filter(function (id) { return !isVpnId(id) && !!installed(id); });
+    orderedIds.forEach(function (id, i) {
       var row = button('', 'list-item order-item' + (movingId === id ? ' moving' : ''), 'order-' + id, function () {
         if (movingId) {
           if (commit({ apps: orderDraft.slice() })) { orderDraft = null; movingId = null; renderList(); openDialog('order', 'order-' + id); }
-        } else { orderDraft = state.apps.slice(); movingId = id; openDialog('order', 'order-' + id); }
+        } else { orderDraft = homeIds(); movingId = id; openDialog('order', 'order-' + id); }
       });
       var number = document.createElement('span'); number.className = 'order-number'; number.textContent = ('0' + (i + 1)).slice(-2); row.appendChild(number);
       var label = document.createElement('span'); label.className = 'order-label'; label.textContent = appInfo(id).name; row.appendChild(label); row.appendChild(icon('grip-vertical.svg')); frag.appendChild(row);
     });
     list.appendChild(frag);
     body.appendChild(list);
-    if (!state.apps.length) paragraph('先在“编辑桌面”中添加应用。');
+    if (!orderedIds.length) paragraph('先在“编辑桌面”中添加应用。');
   }
   function moveOrder(delta) {
     var from = orderDraft.indexOf(movingId), to = Math.max(0, Math.min(orderDraft.length - 1, from + delta));
@@ -1044,14 +1169,38 @@
     }
     var appearanceSection = section('外观');
     choices(appearanceSection, '主题', 'theme', [['auto', '自动'], ['dark', '深色'], ['light', '浅色'], ['oled', 'OLED 纯黑']]);
-    choices(appearanceSection, '背景', 'wallpaper', [['valley', '山谷'], ['peaks', '雾峰'], ['plain', '纯色']]);
+    choices(appearanceSection, '背景', 'wallpaper', [['ambient', '极简舞台'], ['valley', '山谷'], ['peaks', '雾峰'], ['plain', '纯色']]);
     var desktopSection = section('桌面');
     var actions = document.createElement('div'); actions.className = 'settings-actions'; desktopSection.appendChild(actions);
     actions.appendChild(action('天气与日落', (currentWeather ? (currentWeather.city + ' · ' + currentWeather.temp + '° ' + currentWeather.text) : '自动定位与气象'), 'sun.svg', 'weather-settings', function () { openDialog('weather'); }));
-    actions.appendChild(action('编辑应用', '首页应用与顺序', 'layout-grid.svg', 'edit-home', function () { openDialog('manage'); }));
+    actions.appendChild(action('编辑应用', '首页应用与顺序', 'layout-grid.svg', 'edit-home', function () { openDialog('manage'); refreshApps(false); }));
     actions.appendChild(action('输入源标签', 'HDMI 设备与名称', 'plug-connected.svg', 'input-labels', function () { openDialog('devices'); }));
     actions.appendChild(action('内容来源', '公开内容与来源', 'tmdb.svg', 'sources', function () { openDialog('sources'); }));
     var systemSection = section('系统');
+    if (hasVpn() && TVDevice.available && TVDevice.vpnSetAutostart) {
+      var vpnRow = document.createElement('div'); vpnRow.className = 'settings-row';
+      var vpnRowLabel = document.createElement('span'); vpnRowLabel.textContent = '开机自动连接 VPN'; vpnRow.appendChild(vpnRowLabel);
+      var vpnGroup = document.createElement('div'); vpnGroup.className = 'choice-group'; vpnRow.appendChild(vpnGroup);
+      var onBtn, offBtn;
+      function setVpnAuto(val) {
+        TVDevice.vpnSetAutostart(val, function (res) {
+          if (!res || !res.returnValue) { toast((res && res.errorText) || '设置失败'); return; }
+          vpnAutostart = !!val;
+          onBtn.classList.toggle('selected', vpnAutostart);
+          onBtn.setAttribute('aria-pressed', String(vpnAutostart));
+          offBtn.classList.toggle('selected', !vpnAutostart);
+          offBtn.setAttribute('aria-pressed', String(!vpnAutostart));
+          toast(vpnAutostart ? '已开启开机自动连接 VPN' : '已关闭开机自动连接 VPN');
+        });
+      }
+      onBtn = button('开启', 'choice' + (vpnAutostart === true ? ' selected' : ''), 'vpn-auto-on', function () { setVpnAuto(true); });
+      offBtn = button('关闭', 'choice' + (vpnAutostart === false ? ' selected' : ''), 'vpn-auto-off', function () { setVpnAuto(false); });
+      onBtn.setAttribute('aria-pressed', String(vpnAutostart === true));
+      offBtn.setAttribute('aria-pressed', String(vpnAutostart === false));
+      vpnGroup.appendChild(onBtn); vpnGroup.appendChild(offBtn);
+      systemSection.appendChild(vpnRow);
+      refreshVpn(true);
+    }
     systemSection.appendChild(action('LG 系统设置', '电视系统与网络', 'settings.svg', 'system-settings', function () { launch('com.palm.app.settings'); }));
     body.appendChild(layout);
   }
@@ -1184,6 +1333,7 @@
     var next = scene.dataset.theme === 'light' ? 'dark' : 'light';
     if (!commit({ theme: next })) return;
     appearance();
+    updateCover();
     if (wasAuto) toast('已固定主题，可在设置中恢复自动');
   };
   closeBtnEl.onclick = closeDialog;
@@ -1302,7 +1452,7 @@
       if (zone === 'panel') { event.preventDefault(); closePanel(); }
       else if (zone === 'menu' || zone === 'top-right') { event.preventDefault(); zone = 'list'; updateZones(); }
     } else if (key.toLowerCase() === 'm') {
-      event.preventDefault(); openDialog('manage');
+      event.preventDefault(); openDialog('manage'); refreshApps(false);
     } else if (key.toLowerCase() === 's') {
       event.preventDefault(); openDialog('sources');
     }
