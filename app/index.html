@@ -9,20 +9,25 @@
   <link rel="stylesheet" href="sources.css">
 </head>
 <body data-scheme="hero">
-  <main id="scene" class="scene" data-theme="dark" data-wallpaper="valley" aria-label="电视桌面">
-    <div class="cover" aria-hidden="true">
-      <div id="layerA" class="cover-layer is-visible">
-        <img id="bgA" class="cover-bg" alt="">
-        <img id="cardA" class="cover-card" alt="">
-      </div>
-      <div id="layerB" class="cover-layer">
-        <img id="bgB" class="cover-bg" alt="">
-        <img id="cardB" class="cover-card" alt="">
-      </div>
-      <div class="cover-left"></div>
+  <main id="scene" class="scene" data-theme="dark" data-wallpaper="ambient" aria-label="电视桌面">
+    <div class="atmo-canvas" aria-hidden="true">
+      <div class="atmo-glow-primary"></div>
+      <div class="atmo-glow-secondary"></div>
+      <div class="atmo-glow-tertiary"></div>
     </div>
-    <div class="cover-top" aria-hidden="true"></div>
-    <div class="cover-bottom" aria-hidden="true"></div>
+
+    <div class="cover" aria-hidden="true">
+      <div class="poster-stage">
+        <div id="layerA" class="cover-layer is-visible">
+          <img id="bgA" class="cover-bg" alt="">
+          <img id="cardA" class="cover-card" alt="">
+        </div>
+        <div id="layerB" class="cover-layer">
+          <img id="bgB" class="cover-bg" alt="">
+          <img id="cardB" class="cover-card" alt="">
+        </div>
+      </div>
+    </div>
 
     <section id="ambientStage" class="ambient-stage" aria-hidden="true">
       <div class="ambient-glow"></div>
@@ -39,8 +44,7 @@
       <div class="album-wall-glow"></div>
       <div class="album-wall-panel">
         <div class="album-wall-head">
-          <span class="album-wall-kicker">SPOTIFY · 全球热门专辑榜</span>
-          <span class="album-wall-sub">按确认打开应用</span>
+          <span class="album-wall-kicker">SPOTIFY · 热门专辑</span>
         </div>
         <div id="albumGrid" class="album-wall-grid"></div>
         <div class="album-wall-meta">
@@ -52,7 +56,7 @@
 
     <div class="wordmark">我的空间</div>
     <div class="top-right">
-      <div id="weather" class="weather-widget" title="本地天气与日落" aria-label="本地天气">
+      <div id="weather" class="weather-widget" title="天气" aria-label="天气">
         <span id="weatherIcon" class="weather-icon">☀️</span>
         <div class="weather-meta">
           <span id="weatherTemp" class="weather-temp">--°</span>
@@ -70,7 +74,7 @@
       <div id="track" class="track"></div>
     </div>
 
-    <button id="menu" class="menu" type="button" data-key="menu" aria-label="打开菜单">
+    <button id="menu" class="menu" type="button" data-key="menu" aria-label="菜单">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
       <span>菜单</span>
     </button>
@@ -78,12 +82,13 @@
     <div id="menuPanel" class="menu-panel" hidden>
       <button class="menu-item" type="button" data-action="all">全部应用</button>
       <button class="menu-item" type="button" data-action="inputs">输入源</button>
-      <button class="menu-item" type="button" data-action="clean-ram">清理内存<small id="ramLabel">释放缓存</small></button>
-      <button class="menu-item" type="button" data-action="network">网络连接<small id="vpnLabel">打开网络设置</small></button>
+      <button class="menu-item" type="button" data-action="clean-ram">清理内存</button>
+      <button class="menu-item" type="button" data-action="network">网络与 VPN<small id="vpnLabel">网络设置</small></button>
       <button class="menu-item" type="button" data-action="settings">设置</button>
     </div>
 
     <div class="caption" aria-live="polite">
+      <div id="captionKicker" class="caption-kicker"></div>
       <b id="captionTitle"></b>
       <span id="captionText"></span>
     </div>

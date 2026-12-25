@@ -3,10 +3,10 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var scene = $('scene'), overlay = $('overlay'), panel = overlay.querySelector('.dialog'), body = $('dialog-body');
-  var track = $('track'), menuEl = $('menu'), panelEl = $('menuPanel');
+  var listEl = $('list'), track = $('track'), menuEl = $('menu'), panelEl = $('menuPanel');
   var panelButtons = Array.prototype.slice.call(panelEl.querySelectorAll('.menu-item'));
   var layers = [$('layerA'), $('layerB')], backgrounds = [$('bgA'), $('bgB')], cards = [$('cardA'), $('cardB')];
-  var clockEl = $('clock'), dateEl = $('date'), captionTitle = $('captionTitle'), captionText = $('captionText');
+  var clockEl = $('clock'), dateEl = $('date'), captionKicker = $('captionKicker'), captionTitle = $('captionTitle'), captionText = $('captionText');
   var ambientStageEl = $('ambientStage'), ambientEmblemEl = $('ambientEmblem'), ambientKickerEl = $('ambientKicker');
   var ambientTitleEl = $('ambientTitle'), ambientDescEl = $('ambientDesc'), ambientPillsEl = $('ambientPills');
   var albumWallEl = $('albumWall'), albumGridEl = $('albumGrid'), albumMetaTitleEl = $('albumMetaTitle'), albumMetaSubEl = $('albumMetaSub');
@@ -30,28 +30,28 @@
   var defaults = ['com.biliwebos.app', 'youtube.leanback.v4', 'netflix', 'com.beb.plxnative', 'com.apple.appletv'];
   var cinemaFallbackIds = { 'org.xbmc.kodi': true, 'com.beb.plxnative': true, 'tv.plyn.app': true };
   var brands = {
-    'com.biliwebos.app': { name: '哔哩哔哩', subtitle: '视频与番剧', icon: 'bilibili.svg', style: 'bili', accent: '#FB7299', glow: 'rgba(251, 114, 153, .18)', glowSoft: 'rgba(251, 114, 153, .05)' },
-    'youtube.leanback.v4': { name: 'YouTube', icon: 'youtube.svg', style: 'youtube', accent: '#FF4E45', glow: 'rgba(255, 78, 69, .18)', glowSoft: 'rgba(255, 78, 69, .05)' },
-    netflix: { name: 'Netflix', icon: 'netflix.svg', style: 'netflix', accent: '#E50914', glow: 'rgba(229, 9, 20, .18)', glowSoft: 'rgba(229, 9, 20, .05)' },
-    'com.beb.plxnative': { name: 'PlxNative', subtitle: 'Plex 原生客户端', style: 'plx', accent: '#E5A00D', glow: 'rgba(229, 160, 13, .20)', glowSoft: 'rgba(229, 160, 13, .06)', pills: ['4K · HDR', '局域网串流', '按确认启动'] },
-    'tv.plyn.app': { name: 'Plyn', subtitle: 'Plex 原生客户端', style: 'plx', accent: '#E5A00D', glow: 'rgba(229, 160, 13, .20)', glowSoft: 'rgba(229, 160, 13, .06)', pills: ['4K · HDR', '局域网串流', '按确认启动'] },
-    'org.xbmc.kodi': { name: 'Kodi', subtitle: '本地与云盘家庭影院', style: 'kodi', accent: '#12B2E7', glow: 'rgba(18, 178, 231, .20)', glowSoft: 'rgba(18, 178, 231, .06)', pills: ['4K Remux', '杜比视界 · 7.1 软解', '按确认启动'] },
-    'com.apple.appletv': { name: 'Apple TV', icon: 'appletv.svg', style: 'apple', accent: '#A8B3C2', glow: 'rgba(168, 179, 194, .16)', glowSoft: 'rgba(168, 179, 194, .05)' },
-    amazon: { name: 'Prime Video', style: 'prime', accent: '#00A8E1', glow: 'rgba(0, 168, 225, .18)', glowSoft: 'rgba(0, 168, 225, .05)' },
-    'com.alcyone.vpn.singbox': { name: 'Alcyone', subtitle: 'VPN', style: 'alcyone', accent: '#38BDF8', glow: 'rgba(56, 189, 248, .16)', glowSoft: 'rgba(56, 189, 248, .05)' },
-    'org.webosbrew.hbchannel': { name: 'Homebrew', subtitle: 'webOS 自制应用商店', style: 'homebrew', accent: '#F97316', glow: 'rgba(249, 115, 22, .18)', glowSoft: 'rgba(249, 115, 22, .05)', pills: ['Homebrew Channel', '系统服务管理', '按确认启动'] },
-    'spotify-beehive': { name: 'Spotify', subtitle: '音乐与播客', style: 'spotify', accent: '#1DB954', glow: 'rgba(29, 185, 84, .20)', glowSoft: 'rgba(29, 185, 84, .06)', pills: ['音乐与播客', '按确认启动'] },
-    'twitch.adamffdev.v1': { name: 'Twitch', subtitle: '游戏与电竞直播', style: 'twitch', accent: '#9146FF', glow: 'rgba(145, 70, 255, .20)', glowSoft: 'rgba(145, 70, 255, .06)', pills: ['AdFree', '直播平台', '按确认启动'] },
-    'com.webos.app.discovery': { name: 'Apps', subtitle: 'LG 官方应用商店', style: 'store', accent: '#4FAA6E', glow: 'rgba(79, 170, 110, .18)', glowSoft: 'rgba(79, 170, 110, .05)', pills: ['webOS 应用商店', '按确认启动'] },
-    'com.webos.app.home': { name: '桌面', subtitle: 'LG 原厂主屏幕', style: 'generic', accent: '#94A3B8', glow: 'rgba(148, 163, 184, .16)', glowSoft: 'rgba(148, 163, 184, .05)', pills: ['原厂系统桌面', '长按 HOME 也可直达'] }
+    'com.biliwebos.app': { name: '哔哩哔哩', icon: 'bilibili.svg', style: 'bili', accent: '#FB7299' },
+    'youtube.leanback.v4': { name: 'YouTube', icon: 'youtube.svg', style: 'youtube', accent: '#FF4E45' },
+    netflix: { name: 'Netflix', icon: 'netflix.svg', style: 'netflix', accent: '#E50914' },
+    'com.beb.plxnative': { name: 'PlxNative', subtitle: 'Plex', style: 'plx', accent: '#E5A00D', pills: ['4K HDR', '局域网串流'] },
+    'tv.plyn.app': { name: 'Plyn', subtitle: 'Plex', style: 'plx', accent: '#E5A00D', pills: ['4K HDR', '局域网串流'] },
+    'org.xbmc.kodi': { name: 'Kodi', subtitle: '影院', style: 'kodi', accent: '#12B2E7', pills: ['4K Remux', '杜比视界 · 7.1'] },
+    'com.apple.appletv': { name: 'Apple TV', icon: 'appletv.svg', style: 'apple', accent: '#A8B3C2' },
+    amazon: { name: 'Prime Video', style: 'prime', accent: '#00A8E1' },
+    'com.alcyone.vpn.singbox': { name: 'Alcyone', subtitle: 'VPN', style: 'alcyone', accent: '#38BDF8' },
+    'org.webosbrew.hbchannel': { name: 'Homebrew', style: 'homebrew', accent: '#F97316', pills: ['自制应用', '系统服务'] },
+    'spotify-beehive': { name: 'Spotify', style: 'spotify', accent: '#1DB954', pills: ['音乐与播客'] },
+    'twitch.adamffdev.v1': { name: 'Twitch', subtitle: 'AdFree', style: 'twitch', accent: '#9146FF', pills: ['AdFree', '游戏直播'] },
+    'com.webos.app.discovery': { name: 'Apps', style: 'store', accent: '#4FAA6E', pills: ['LG 应用商店'] },
+    'com.webos.app.home': { name: '桌面', subtitle: '原厂桌面', style: 'generic', accent: '#94A3B8', pills: ['长按 HOME 直达'] }
   };
   var contentHints = {
-    'com.biliwebos.app': '正在读取公开热门',
-    'youtube.leanback.v4': '正在读取精选频道',
-    'spotify-beehive': '正在读取全球热门专辑榜',
-    netflix: '正在读取 Netflix 周榜',
-    'com.apple.appletv': '正在读取 Apple TV 片单',
-    amazon: '正在读取 Prime Video 片单'
+    'com.biliwebos.app': '加载中…',
+    'youtube.leanback.v4': '加载中…',
+    'spotify-beehive': '加载中…',
+    netflix: '加载中…',
+    'com.apple.appletv': '加载中…',
+    amazon: '加载中…'
   };
   var deviceKeys = ['default', 'pc', 'ps5', 'ps4', 'xbox', 'switch', 'media'];
   var devicePresets = {
@@ -132,7 +132,7 @@
     var next = { theme: state.theme, wallpaper: state.wallpaper, apps: state.apps.slice(), lastFocus: state.lastFocus, devices: state.devices || {} };
     Object.keys(changes).forEach(function (key) { next[key] = changes[key]; });
     try { localStorage.setItem(KEY, JSON.stringify(next)); }
-    catch (error) { toast('保存失败，已保留原来的设置'); return false; }
+    catch (error) { toast('保存失败'); return false; }
     state = next;
     if (window.TVDevice && TVDevice.saveState) TVDevice.saveState(state);
     return true;
@@ -155,11 +155,10 @@
     return { id: id, name: brand.name || (app && app.title) || id, subtitle: id === 'youtube.leanback.v4' && app && /adfree/i.test(app.title) ? 'AdFree' : brand.subtitle || '', icon: brand.icon, installedIcon: app && app.icon, style: brand.style || 'generic' };
   }
   function fit() {
-    var reserve = TVDevice.available ? 0 : 30;
-    var scale = Math.min(window.innerWidth / 1920, (window.innerHeight - reserve) / 1080);
+    var scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
     scene.style.transform = 'scale(' + scale + ')';
     scene.style.left = ((window.innerWidth - 1920 * scale) / 2) + 'px';
-    scene.style.top = ((window.innerHeight - reserve - 1080 * scale) / 2) + 'px';
+    scene.style.top = ((window.innerHeight - 1080 * scale) / 2) + 'px';
   }
   function appearance() {
     var effective = FrameTheme.resolve(state.theme, new Date().getHours(), currentWeather);
@@ -210,12 +209,12 @@
       id: computer, name: computerName, meta: 'HDMI 4',
       icon: preset.badge ? '' : 'device-desktop.svg',
       badge: preset.badge, badgeColor: preset.color,
-      style: 'computer', desc: preset.name ? '切换到 ' + preset.name + ' 输入源' : '切换到电脑输入源',
+      style: 'computer', desc: preset.name ? ('HDMI 4 · ' + preset.name) : '外部视频信号',
       fallback: wallpaperSrc()
     }];
     homeIds().forEach(function (id) {
       var info = appInfo(id);
-      list.push({ id: id, name: info.name, meta: info.subtitle, icon: info.icon, installedIcon: info.installedIcon, style: info.style, subtitle: info.subtitle, desc: '打开应用', fallback: wallpaperSrc() });
+      list.push({ id: id, name: info.name, meta: info.subtitle, icon: info.icon, installedIcon: info.installedIcon, style: info.style, subtitle: info.subtitle, desc: '', fallback: wallpaperSrc() });
     });
     return list;
   }
@@ -251,8 +250,10 @@
         var mark = document.createElement('span'); mark.className = 'mark';
         mark.textContent = app.style === 'prime' ? 'P' : app.name.charAt(0); row.appendChild(mark);
       }
-      var name = document.createElement('span'); name.className = 'name'; name.textContent = app.name; row.appendChild(name);
-      if (app.meta) { var meta = document.createElement('span'); meta.className = 'meta'; meta.textContent = app.meta; row.appendChild(meta); }
+      var copy = document.createElement('span'); copy.className = 'row-copy';
+      var name = document.createElement('span'); name.className = 'name'; name.textContent = app.name; copy.appendChild(name);
+      if (app.meta) { var meta = document.createElement('span'); meta.className = 'meta'; meta.textContent = app.meta; copy.appendChild(meta); }
+      row.appendChild(copy);
       row.addEventListener('click', function () { if (index === i) launch(items[i].id); else setIndex(i); });
       frag.appendChild(row);
       rowNodes[i] = row;
@@ -282,9 +283,15 @@
     }, PRELOAD_RESUME_MS);
   }
   function updateList() {
-    offset = Math.max(0, Math.min(index - 3, items.length - 6));
-    track.style.transform = 'translate3d(0, ' + (-offset * 100) + 'px, 0)';
-    if (focusLine) focusLine.style.transform = 'translate3d(0, ' + (index * 100) + 'px, 0)';
+    var rowH = 88, visible = 8;
+    var maxOffset = Math.max(0, items.length - visible);
+    offset = Math.max(0, Math.min(index - 3, maxOffset));
+    track.style.transform = 'translate3d(0, ' + (-offset * rowH) + 'px, 0)';
+    if (focusLine) focusLine.style.transform = 'translate3d(0, ' + (index * rowH) + 'px, 0)';
+    if (listEl) {
+      listEl.dataset.fadeTop = String(offset > 0);
+      listEl.dataset.fadeBottom = String(offset < maxOffset);
+    }
     var list = rows();
     if (prevListIndex >= 0 && prevListIndex < list.length && prevListIndex !== index) {
       list[prevListIndex].classList.remove('focus');
@@ -315,16 +322,16 @@
     else if (action === 'settings') openDialog('settings');
     else if (action === 'clean-ram') {
       zone = 'list'; updateZones();
-      toast('正在清理系统缓存…');
+      toast('清理中…');
       TVDevice.cleanRam(function (res) {
         if (!res || !res.returnValue) {
           toast(res && res.errorText ? res.errorText : '清理失败');
           return;
         }
         if (res.freedMb > 0) {
-          toast('已释放 ' + res.freedMb + ' MiB 内存 · 可用 ' + res.afterMb + ' MiB');
+          toast('释放 ' + res.freedMb + ' MiB · 可用 ' + res.afterMb + ' MiB');
         } else {
-          toast('内存状态良好 · 当前可用 ' + res.afterMb + ' MiB');
+          toast('可用内存 ' + res.afterMb + ' MiB');
         }
       });
     }
@@ -402,19 +409,19 @@
       }
     }
     if (ambientKickerEl) {
-      ambientKickerEl.textContent = app.id === computer ? (app.meta || 'HDMI 4') + ' · 物理输入源' : (brand.subtitle || app.meta || '已安装应用');
+      ambientKickerEl.textContent = app.id === computer ? (app.meta || 'HDMI 4') : (brand.subtitle || '应用');
     }
     if (ambientTitleEl) ambientTitleEl.textContent = app.name || '';
     if (ambientDescEl) {
-      ambientDescEl.textContent = app.id === computer
-        ? (app.desc || '切换到电脑输入源')
-        : (contentHints[app.id] || brand.subtitle || '按确认键打开应用');
+      var descText = app.id === computer ? (app.desc || '') : (contentHints[app.id] || '');
+      ambientDescEl.textContent = descText;
+      ambientDescEl.hidden = !descText;
     }
     if (ambientPillsEl) {
       ambientPillsEl.innerHTML = '';
       var pills = app.id === computer
-        ? [app.meta || 'HDMI 4', app.badge ? (app.badge + ' 设备') : '外部信号', '按确认切换']
-        : (Array.isArray(brand.pills) && brand.pills.length ? brand.pills : [app.meta || 'webOS 应用', '按确认启动']);
+        ? [app.meta || 'HDMI 4', app.badge || '外部输入']
+        : (Array.isArray(brand.pills) && brand.pills.length ? brand.pills : []);
       for (var p = 0; p < pills.length; p++) {
         if (!pills[p]) continue;
         var pill = document.createElement('span');
@@ -422,6 +429,7 @@
         pill.textContent = pills[p];
         ambientPillsEl.appendChild(pill);
       }
+      ambientPillsEl.hidden = !ambientPillsEl.childNodes.length;
     }
   }
   function renderAlbumWall(list, activeIdx) {
@@ -456,23 +464,31 @@
     }
     var featured = albums[featuredIdx];
     if (albumMetaTitleEl && featured) albumMetaTitleEl.textContent = featured.title || '';
-    if (albumMetaSubEl && featured) albumMetaSubEl.textContent = featured.subtitle || featured.description || '全球热门专辑榜';
+    if (albumMetaSubEl && featured) albumMetaSubEl.textContent = featured.subtitle || featured.description || '热门专辑';
+  }
+  function cleanDesc(value) {
+    if (typeof value !== 'string') return '';
+    var trimmed = value.trim();
+    return (!trimmed || /^[-—–·.]+$/.test(trimmed)) ? '' : trimmed;
   }
   function coverState() {
-    var app = items[index] || { id: computer, name: '电脑', meta: 'HDMI 4', fallback: wallpaperSrc(), desc: '切换到电脑输入源' };
+    var app = items[index] || { id: computer, name: '电脑', meta: 'HDMI 4', fallback: wallpaperSrc(), desc: '外部视频信号' };
     var allItems = contentItemsFor(app);
     var isAlbumWall = app.id === 'spotify-beehive' && allItems.length > 0;
     var item = allItems.length ? allItems[subIndex % allItems.length] : null;
     var isAmbient = !isAlbumWall && !item && useAmbientForEmpty();
     var src = item && item.image ? item.image : (isAmbient || isAlbumWall ? '' : (app.fallback || wallpaperSrc()));
-    var title = item ? item.title : app.name + (app.meta ? ' · ' + app.meta : '');
-    var text;
-    if (item) text = item.description || item.subtitle || '';
-    else if (app.id === computer) text = '切换到电脑输入源';
-    else text = contentHints[app.id] || app.subtitle || '打开应用';
-    return { app: app, item: item, allItems: allItems, albumIndex: subIndex, isAlbumWall: isAlbumWall, isAmbient: isAmbient, src: src, title: title, text: text };
+    var kicker = item ? (item.subtitle || app.name) : (app.meta || '');
+    var title = item ? item.title : app.name;
+    var text = item ? cleanDesc(item.description) : (app.id === computer ? (app.desc || '') : (contentHints[app.id] || ''));
+    if (item && !text && item.subtitle && item.subtitle !== app.name) {
+      kicker = app.name;
+      text = item.subtitle;
+    }
+    return { app: app, item: item, allItems: allItems, albumIndex: subIndex, isAlbumWall: isAlbumWall, isAmbient: isAmbient, src: src, kicker: kicker, title: title, text: text };
   }
-  function setCaption(title, text) {
+  function setCaption(kicker, title, text) {
+    if (captionKicker && captionKicker.textContent !== (kicker || '')) captionKicker.textContent = kicker || '';
     if (captionTitle.textContent === title && captionText.textContent === text) return;
     captionTitle.textContent = title; captionText.textContent = text;
   }
@@ -612,7 +628,7 @@
     loadUrl(cover.src, true);
   }
   function startFade(cover) {
-    setCaption(cover.title, cover.text);
+    setCaption(cover.kicker, cover.title, cover.text);
     var id = ++requestId, incomingIndex = 1 - frontIndex, incoming = layers[incomingIndex];
     loadMedia(incomingIndex, cover, id, function (card, imgRef) {
       if (id !== requestId) return;
@@ -632,7 +648,7 @@
   }
   function retargetFade(cover) {
     var incomingIndex = pending.index, incoming = layers[incomingIndex];
-    setCaption(cover.title, cover.text);
+    setCaption(cover.kicker, cover.title, cover.text);
     pending.image = cover.src; pending.state = cover;
     var id = ++requestId;
     loadMedia(incomingIndex, cover, id, function (card, imgRef) { if (id !== requestId) return; delete scene.dataset.stage; markMedia(incoming, card, imgRef); });
@@ -653,14 +669,14 @@
       return;
     }
     if (pending) {
-      if (cover.src === pending.image) { delete scene.dataset.stage; setCaption(cover.title, cover.text); return; }
+      if (cover.src === pending.image) { delete scene.dataset.stage; setCaption(cover.kicker, cover.title, cover.text); return; }
       if (cover.src === frontImage) {
         clearTimeout(fadeTimer); fadeTimer = 0;
         layers[pending.index].classList.remove('is-visible');
         pending = null; ++requestId;
         delete scene.dataset.stage;
         document.body.dataset.media = layers[frontIndex].classList.contains('is-portrait') ? 'portrait' : 'landscape';
-        setCaption(cover.title, cover.text); return;
+        setCaption(cover.kicker, cover.title, cover.text); return;
       }
       retargetFade(cover); return;
     }
@@ -668,7 +684,7 @@
       ++requestId;
       delete scene.dataset.stage;
       document.body.dataset.media = layers[frontIndex].classList.contains('is-portrait') ? 'portrait' : 'landscape';
-      setCaption(cover.title, cover.text); return;
+      setCaption(cover.kicker, cover.title, cover.text); return;
     }
     startFade(cover);
   }
@@ -737,12 +753,12 @@
     return commit({ apps: pruned });
   }
   function refreshApps(notify) {
-    if (!TVDevice.available) { if (notify) toast('浏览器使用本地应用快照，请在电视上刷新'); return; }
+    if (!TVDevice.available) { if (notify) toast('预览模式，请在电视上刷新'); return; }
     if (loadingApps) return;
     loadingApps = true;
     TVDevice.listApps(function (result) {
       loadingApps = false;
-      if (!result || !result.returnValue) { if (notify) toast('刷新失败，保留原有列表'); return; }
+      if (!result || !result.returnValue) { if (notify) toast('刷新失败'); return; }
       if (result.vpnInstalled !== undefined) vpnInstalled = !!result.vpnInstalled;
       if (typeof result.vpnProvider === 'string') vpnProvider = result.vpnProvider;
       var key = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.key;
@@ -753,11 +769,11 @@
           renderList(selected || state.lastFocus);
           if (dialogType === 'all' || dialogType === 'manage' || dialogType === 'order') openDialog(dialogType, key);
         }
-        if (notify) toast('应用列表已是最新');
+        if (notify) toast('已是最新');
         return;
       }
       var next = sanitizeApps(result.apps);
-      if (!next || !next.length) { if (notify) toast('刷新失败，保留原有列表'); return; }
+      if (!next || !next.length) { if (notify) toast('刷新失败'); return; }
       var nextJson = JSON.stringify(next);
       var changed = nextJson !== lastCatalogJson;
       if (result.hash) {
@@ -776,24 +792,24 @@
         if (dialogType === 'all' || dialogType === 'manage' || dialogType === 'order') openDialog(dialogType, key);
       }
       refreshVpn(false);
-      if (notify) toast('已刷新应用列表');
+      if (notify) toast('已刷新');
     }, notify ? '' : catalogHash);
   }
   function updateVpnLabel(result) {
     if (!vpnLabelEl) return;
-    if (!result || !result.returnValue) { vpnLabelEl.textContent = 'VPN 状态暂不可用'; return; }
+    if (!result || !result.returnValue) { vpnLabelEl.textContent = '不可用'; return; }
     if (result.provider === 'builtin') {
-      if (result.state === 'connecting') vpnLabelEl.textContent = '正在连接…';
-      else if (result.connected) vpnLabelEl.textContent = '已连接 · ' + (result.activeNode || 'VPN');
-      else vpnLabelEl.textContent = 'VPN 未连接';
+      if (result.state === 'connecting') vpnLabelEl.textContent = '连接中…';
+      else if (result.connected) vpnLabelEl.textContent = result.activeNode || '已连接';
+      else vpnLabelEl.textContent = '未连接';
       return;
     }
-    vpnLabelEl.textContent = result.connected ? 'VPN 已连接' : 'VPN 未连接';
+    vpnLabelEl.textContent = result.connected ? '已连接' : '未连接';
   }
   function refreshVpn(force) {
     if (document.hidden || !vpnLabelEl) return;
-    if (!hasVpn()) { vpnLabelEl.textContent = '打开网络设置'; return; }
-    if (!TVDevice.available) { vpnLabelEl.textContent = vpnProvider === 'builtin' ? '内置 VPN' : 'Alcyone VPN'; return; }
+    if (!hasVpn()) { vpnLabelEl.textContent = '网络设置'; return; }
+    if (!TVDevice.available) { vpnLabelEl.textContent = vpnProvider === 'builtin' ? '内置 VPN' : 'VPN'; return; }
     var now = Date.now();
     if (!force && now - lastVpnRefreshAt < 15000) return;
     lastVpnRefreshAt = now;
@@ -844,7 +860,7 @@
     if (overlay.hidden) returnZone = zone;
     scene.dataset.dialogOpen = 'true';
     overlay.hidden = false; dialogType = type; body.innerHTML = ''; body.scrollTop = 0; panel.scrollTop = 0; panel.dataset.view = type;
-    dialogTitleEl.textContent = { all: '全部应用', manage: '编辑桌面', order: '调整首页顺序', settings: '设置', sources: '内容来源', inputs: '选择输入源', devices: '输入源标签', weather: '天气与日落', vpn: '网络与 VPN' }[type];
+    dialogTitleEl.textContent = { all: '全部应用', manage: '编辑首页', order: '首页排序', settings: '设置', sources: '内容来源', inputs: '输入源', devices: '输入源标签', weather: '天气', vpn: '网络与 VPN' }[type];
     if (type === 'all' || type === 'manage') renderCatalog(type === 'manage');
     if (type === 'settings') renderSettings();
     if (type === 'weather') renderWeather();
@@ -860,11 +876,11 @@
     var item = document.createElement('button'); item.className = className; item.textContent = text; if (key) item.dataset.key = key; item.onclick = action; return item;
   }
   function renderCatalog(manage) {
-    paragraph(manage ? '选择常用应用' : '选择应用打开；安装新应用后可以刷新列表。');
+    if (manage) paragraph('勾选显示在首页的应用');
     var bar = document.createElement('div'); bar.className = 'choice-group'; bar.style.marginBottom = '24px'; body.appendChild(bar);
-    if (manage) bar.appendChild(button('调整首页顺序', 'choice', 'reorder', function () { orderDraft = null; movingId = null; openDialog('order'); }));
-    else bar.appendChild(button('编辑桌面', 'choice', 'manage', function () { openDialog('manage'); refreshApps(false); }));
-    bar.appendChild(button('刷新应用', 'choice', 'refresh', function () { refreshApps(true); }));
+    if (manage) bar.appendChild(button('排序', 'choice', 'reorder', function () { orderDraft = null; movingId = null; openDialog('order'); }));
+    else bar.appendChild(button('编辑首页', 'choice', 'manage', function () { openDialog('manage'); refreshApps(false); }));
+    bar.appendChild(button('刷新', 'choice', 'refresh', function () { refreshApps(true); }));
     var list = document.createElement('div'); list.className = 'app-list';
     var rows = catalog.filter(function (app) { return !isVpnId(app.id); });
     var selectedSet = Object.create(null);
@@ -908,7 +924,7 @@
   }
   var orderListEl = null;
   function renderOrder() {
-    paragraph(movingId ? '正在移动：' + appInfo(movingId).name + '。上下调整位置，确认保存，返回取消。' : '选中应用按确认开始移动，再按确认保存。');
+    paragraph(movingId ? '上下调整「' + appInfo(movingId).name + '」，确认保存' : '按确认选中并移动顺序');
     var list = document.createElement('div'); list.className = 'order-list';
     orderListEl = list;
     var frag = document.createDocumentFragment();
@@ -924,7 +940,7 @@
     });
     list.appendChild(frag);
     body.appendChild(list);
-    if (!orderedIds.length) paragraph('先在“编辑桌面”中添加应用。');
+    if (!orderedIds.length) paragraph('请先在编辑首页中添加应用');
   }
   function moveOrder(delta) {
     var from = orderDraft.indexOf(movingId), to = Math.max(0, Math.min(orderDraft.length - 1, from + delta));
@@ -993,17 +1009,17 @@
     }
     var appearanceSection = section('外观');
     choices(appearanceSection, '主题', 'theme', [['auto', '自动'], ['dark', '深色'], ['light', '浅色'], ['oled', 'OLED 纯黑']]);
-    choices(appearanceSection, '背景', 'wallpaper', [['ambient', '极简舞台'], ['valley', '山谷'], ['peaks', '雾峰'], ['plain', '纯色']]);
+    choices(appearanceSection, '背景', 'wallpaper', [['ambient', '弥散舞台'], ['valley', '山谷'], ['peaks', '雾峰'], ['plain', '纯色']]);
     var desktopSection = section('桌面');
     var actions = document.createElement('div'); actions.className = 'settings-actions'; desktopSection.appendChild(actions);
-    actions.appendChild(action('天气与日落', (currentWeather ? (currentWeather.city + ' · ' + currentWeather.temp + '° ' + currentWeather.text) : '自动定位与气象'), 'sun.svg', 'weather-settings', function () { openDialog('weather'); }));
-    actions.appendChild(action('编辑应用', '首页应用与顺序', 'layout-grid.svg', 'edit-home', function () { openDialog('manage'); refreshApps(false); }));
-    actions.appendChild(action('输入源标签', 'HDMI 设备与名称', 'plug-connected.svg', 'input-labels', function () { openDialog('devices'); }));
-    actions.appendChild(action('内容来源', '公开内容与来源', 'tmdb.svg', 'sources', function () { openDialog('sources'); }));
+    actions.appendChild(action('天气', (currentWeather ? (currentWeather.city + ' · ' + currentWeather.temp + '° ' + currentWeather.text) : '自动定位'), 'sun.svg', 'weather-settings', function () { openDialog('weather'); }));
+    actions.appendChild(action('首页应用', '显示与排序', 'layout-grid.svg', 'edit-home', function () { openDialog('manage'); refreshApps(false); }));
+    actions.appendChild(action('输入源标签', 'HDMI 名称', 'plug-connected.svg', 'input-labels', function () { openDialog('devices'); }));
+    actions.appendChild(action('内容来源', '片单与缓存', 'tmdb.svg', 'sources', function () { openDialog('sources'); }));
     var systemSection = section('系统');
     if (hasVpn() && TVDevice.available && TVDevice.vpnSetAutostart) {
       var vpnRow = document.createElement('div'); vpnRow.className = 'settings-row';
-      var vpnRowLabel = document.createElement('span'); vpnRowLabel.textContent = '开机自动连接 VPN'; vpnRow.appendChild(vpnRowLabel);
+      var vpnRowLabel = document.createElement('span'); vpnRowLabel.textContent = '开机自动连 VPN'; vpnRow.appendChild(vpnRowLabel);
       var vpnGroup = document.createElement('div'); vpnGroup.className = 'choice-group'; vpnRow.appendChild(vpnGroup);
       var onBtn, offBtn;
       function setVpnAuto(val) {
@@ -1014,7 +1030,7 @@
           onBtn.setAttribute('aria-pressed', String(vpnAutostart));
           offBtn.classList.toggle('selected', !vpnAutostart);
           offBtn.setAttribute('aria-pressed', String(!vpnAutostart));
-          toast(vpnAutostart ? '已开启开机自动连接 VPN' : '已关闭开机自动连接 VPN');
+          toast(vpnAutostart ? '已开启开机自连' : '已关闭开机自连');
         });
       }
       onBtn = button('开启', 'choice' + (vpnAutostart === true ? ' selected' : ''), 'vpn-auto-on', function () { setVpnAuto(true); });
@@ -1025,7 +1041,7 @@
       systemSection.appendChild(vpnRow);
       refreshVpn(true);
     }
-    systemSection.appendChild(action('LG 系统设置', '电视系统与网络', 'settings.svg', 'system-settings', function () { launch('com.palm.app.settings'); }));
+    systemSection.appendChild(action('LG 系统设置', '电视系统', 'settings.svg', 'system-settings', function () { launch('com.palm.app.settings'); }));
     body.appendChild(layout);
   }
   function renderVpn() {
@@ -1050,23 +1066,23 @@
     var sumLeft = document.createElement('div');
     var sumTitle = document.createElement('div');
     sumTitle.style.fontSize = '24px'; sumTitle.style.fontWeight = '600';
-    sumTitle.textContent = vpnBusy ? '正在切换 VPN 状态…' : (connected ? ('已连接 · ' + (activeNode || 'TV-PROXY')) : 'VPN 未连接');
+    sumTitle.textContent = vpnBusy ? '切换中…' : (connected ? ('已连接 · ' + (activeNode || 'VPN')) : '未连接');
     var sumSub = document.createElement('div');
     sumSub.style.fontSize = '16px'; sumSub.style.color = 'var(--muted)'; sumSub.style.marginTop = '6px';
     if (st.lastError && !connected) {
-      sumSub.textContent = '上次错误：' + st.lastError;
+      sumSub.textContent = st.lastError;
     } else if (connected) {
-      sumSub.textContent = '内核：Mihomo 64-bit' + (st.rssMb ? (' · 内存 ' + st.rssMb + ' MiB') : '') + ' · 透明 TUN 分流';
+      sumSub.textContent = 'Mihomo' + (st.rssMb ? (' · ' + st.rssMb + ' MiB') : '') + ' · TUN';
     } else {
-      sumSub.textContent = '内核：Mihomo 64-bit（内置单进程，配置由笔记本推送更新）';
+      sumSub.textContent = 'Mihomo 64-bit';
     }
     sumLeft.appendChild(sumTitle); sumLeft.appendChild(sumSub);
     summaryCard.appendChild(sumLeft);
     layout.appendChild(summaryCard);
 
-    var connSec = section('连接控制');
+    var connSec = section('连接');
     var toggleRow = document.createElement('div'); toggleRow.className = 'settings-row';
-    var toggleLbl = document.createElement('span'); toggleLbl.textContent = 'VPN 开关'; toggleRow.appendChild(toggleLbl);
+    var toggleLbl = document.createElement('span'); toggleLbl.textContent = '开关'; toggleRow.appendChild(toggleLbl);
     var toggleGrp = document.createElement('div'); toggleGrp.className = 'choice-group'; toggleRow.appendChild(toggleGrp);
     function doToggle(enable) {
       if (vpnBusy) return;
@@ -1077,12 +1093,12 @@
         vpnBusy = false;
         if (!res || !res.returnValue) {
           if (res && res.status) vpnState = res.status;
-          toast((res && res.errorText) || (enable ? 'VPN 连接失败' : 'VPN 断开失败'));
+          toast((res && res.errorText) || (enable ? '连接失败' : '断开失败'));
         } else {
           vpnState = res;
           vpnDelays = {};
           updateVpnLabel(res);
-          toast(enable ? ('VPN 已连接 · ' + (res.activeNode || '')) : 'VPN 已断开');
+          toast(enable ? ('已连接 · ' + (res.activeNode || '')) : '已断开');
         }
         if (dialogType === 'vpn') { renderVpn(); focusKey(enable ? 'vpn-toggle-on' : 'vpn-toggle-off'); }
       });
@@ -1096,7 +1112,7 @@
     connSec.appendChild(toggleRow);
 
     var nodeRow = document.createElement('div'); nodeRow.className = 'settings-row';
-    var nodeLbl = document.createElement('span'); nodeLbl.textContent = '线路节点'; nodeRow.appendChild(nodeLbl);
+    var nodeLbl = document.createElement('span'); nodeLbl.textContent = '节点'; nodeRow.appendChild(nodeLbl);
     var nodeGrp = document.createElement('div'); nodeGrp.className = 'choice-group'; nodeRow.appendChild(nodeGrp);
     nodes.forEach(function (name) {
       var delayVal = vpnDelays[name];
@@ -1105,10 +1121,10 @@
       var btn = button(labelText, 'choice' + (isSel ? ' selected' : ''), 'vpn-node-' + name, function () {
         if (vpnBusy) return;
         TVDevice.vpnSwitchNode(name, function (res) {
-          if (!res || !res.returnValue) { toast((res && res.errorText) || '切换节点失败'); return; }
+          if (!res || !res.returnValue) { toast((res && res.errorText) || '切换失败'); return; }
           vpnState = res;
           updateVpnLabel(res);
-          toast('已切换线路：' + name);
+          toast('已切换：' + name);
           if (dialogType === 'vpn') { renderVpn(); focusKey('vpn-node-' + name); }
         });
       });
@@ -1118,7 +1134,7 @@
     connSec.appendChild(nodeRow);
 
     var autoRow = document.createElement('div'); autoRow.className = 'settings-row';
-    var autoLbl = document.createElement('span'); autoLbl.textContent = '开机自动连接'; autoRow.appendChild(autoLbl);
+    var autoLbl = document.createElement('span'); autoLbl.textContent = '开机自启'; autoRow.appendChild(autoLbl);
     var autoGrp = document.createElement('div'); autoGrp.className = 'choice-group'; autoRow.appendChild(autoGrp);
     var autoVal = typeof st.autostart === 'boolean' ? st.autostart : (vpnAutostart === true);
     function doAuto(val) {
@@ -1126,7 +1142,7 @@
         if (!res || !res.returnValue) { toast((res && res.errorText) || '设置失败'); return; }
         vpnAutostart = !!val;
         if (vpnState) vpnState.autostart = vpnAutostart;
-        toast(vpnAutostart ? '已开启开机自动连接 VPN' : '已关闭开机自动连接 VPN');
+        toast(vpnAutostart ? '已开启开机自连' : '已关闭开机自连');
         if (dialogType === 'vpn') { renderVpn(); focusKey(val ? 'vpn-panel-auto-on' : 'vpn-panel-auto-off'); }
       });
     }
@@ -1137,11 +1153,11 @@
     autoGrp.appendChild(aOn); autoGrp.appendChild(aOff);
     connSec.appendChild(autoRow);
 
-    var toolsSec = section('诊断与系统');
+    var toolsSec = section('其他');
     var toolsRow = document.createElement('div'); toolsRow.className = 'choice-group';
-    toolsRow.appendChild(button('线路测速', 'choice', 'vpn-delay-btn', function () {
-      if (!connected) { toast('请先开启 VPN 再测速'); return; }
-      toast('正在测速…');
+    toolsRow.appendChild(button('测速', 'choice', 'vpn-delay-btn', function () {
+      if (!connected) { toast('请先开启 VPN'); return; }
+      toast('测速中…');
       TVDevice.vpnDelay(function (res) {
         if (!res || !res.returnValue || !res.delays) { toast((res && res.errorText) || '测速失败'); return; }
         vpnDelays = res.delays;
@@ -1149,7 +1165,7 @@
         if (dialogType === 'vpn') { renderVpn(); focusKey('vpn-delay-btn'); }
       });
     }));
-    toolsRow.appendChild(button('LG 系统网络设置', 'choice', 'vpn-lg-net', function () {
+    toolsRow.appendChild(button('系统网络', 'choice', 'vpn-lg-net', function () {
       closeDialog();
       launch('com.palm.app.settings', { target: 'network' });
     }));
@@ -1158,23 +1174,23 @@
     body.appendChild(layout);
   }
   function renderWeather() {
-    paragraph('天气与日落时间由 Open-Meteo 实时提供，自动主题跟随当地日出日落平滑切换。');
-    var info = currentWeather || { city: '本地', temp: '--', text: '正在获取', sunrise: '--:--', sunset: '--:--' };
+    paragraph('自动主题随当地日出日落切换');
+    var info = currentWeather || { city: '本地', temp: '--', text: '获取中', sunrise: '--:--', sunset: '--:--' };
     var card = document.createElement('div'); card.className = 'settings-row';
     card.style.padding = '16px 20px'; card.style.background = 'var(--surface)'; card.style.borderRadius = '12px'; card.style.marginBottom = '20px';
     var title = document.createElement('div'); title.style.fontSize = '24px'; title.style.fontWeight = '500'; title.style.marginBottom = '8px';
     title.textContent = (info.icon || '☀️') + ' ' + (info.city || '本地') + ' · ' + (typeof info.temp === 'number' ? (info.temp + '°C') : info.temp) + ' ' + (info.text || '');
     var sub = document.createElement('div'); sub.style.fontSize = '16px'; sub.style.color = 'var(--muted)';
-    sub.textContent = '日出: ' + (info.sunrise || '--:--') + '  •  日落: ' + (info.sunset || '--:--') + (info.isSunset ? '（当前正值日落黄昏）' : '');
+    sub.textContent = '日出 ' + (info.sunrise || '--:--') + ' · 日落 ' + (info.sunset || '--:--') + (info.isSunset ? ' · 黄昏' : '');
     card.appendChild(title); card.appendChild(sub); body.appendChild(card);
 
     var citySection = document.createElement('div'); citySection.className = 'settings-row';
-    var label = document.createElement('span'); label.textContent = '城市选择'; citySection.appendChild(label);
+    var label = document.createElement('span'); label.textContent = '城市'; citySection.appendChild(label);
     var group = document.createElement('div'); group.className = 'choice-group'; citySection.appendChild(group);
 
     var currentConfiguredCity = window.TVWeather ? TVWeather.getCity() : '';
     var cityPresets = [
-      ['', '自动定位'],
+      ['', '自动'],
       ['北京', '北京'],
       ['上海', '上海'],
       ['广州', '广州'],
@@ -1188,7 +1204,7 @@
       var btn = button(preset[1], 'choice' + (selected ? ' selected' : ''), 'city-' + (preset[0] || 'auto'), function () {
         if (window.TVWeather) {
           TVWeather.setCity(preset[0]);
-          toast('正在切换天气至：' + (preset[1] || '自动定位'));
+          toast('已切换至' + preset[1]);
           refreshWeather(true);
           setTimeout(function () { openDialog('weather', btn.dataset.key); }, 500);
         }
@@ -1199,8 +1215,8 @@
     body.appendChild(citySection);
 
     var refreshBar = document.createElement('div'); refreshBar.style.marginTop = '24px';
-    var refreshBtn = button('立即更新天气数据', 'choice', 'weather-refresh', function () {
-      toast('正在刷新天气与日落数据...');
+    var refreshBtn = button('刷新天气', 'choice', 'weather-refresh', function () {
+      toast('刷新中…');
       refreshWeather(true);
       setTimeout(function () { openDialog('weather', 'weather-refresh'); }, 600);
     });
@@ -1225,7 +1241,7 @@
     return mark;
   }
   function renderDevices() {
-    paragraph('选择 HDMI 端口的设备标签。点击一行循环切换，标签会同步到输入源和首页电脑入口。');
+    paragraph('点击切换各 HDMI 端口的设备标签');
     var list = document.createElement('div'); list.className = 'app-list';
     var frag = document.createDocumentFragment();
     inputsList().forEach(function (input) {
@@ -1237,10 +1253,9 @@
         var copy = document.createElement('span'); copy.className = 'device-copy';
         var name = document.createElement('span'); name.textContent = (input.label || 'HDMI') + ' · ' + (preset.name || '默认');
         copy.appendChild(name);
-        if (preset.badge) { var tag = document.createElement('small'); tag.className = 'device-note'; tag.textContent = '点击切换设备标签'; copy.appendChild(tag); }
         row.appendChild(copy);
         var cycle = document.createElement('span'); cycle.className = 'device-cycle';
-        cycle.textContent = preset.badge ? '切换' : '添加标签';
+        cycle.textContent = preset.badge ? '切换' : '设置';
         row.appendChild(cycle);
       }
       fillRow(deviceInfo(input.appId));
@@ -1287,7 +1302,7 @@
     if (!commit({ theme: next })) return;
     appearance();
     updateCover();
-    if (wasAuto) toast('已固定主题，可在设置中恢复自动');
+    if (wasAuto) toast('已手动切换主题');
   };
   closeBtnEl.onclick = closeDialog;
   overlay.addEventListener('click', function (event) { if (event.target === overlay) closeDialog(); });

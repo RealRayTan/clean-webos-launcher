@@ -9,14 +9,14 @@
   };
   var sourceMeta = {
     'com.biliwebos.app': { name: '哔哩哔哩', detail: '公开热门', asset: 'bilibili.svg' },
-    'youtube.leanback.v4': { name: 'YouTube', detail: '精选频道更新', asset: 'youtube.svg' },
-    'spotify-beehive': { name: 'Spotify', detail: '全球热门专辑榜', mark: '♪' },
-    netflix: { name: 'Netflix', detail: '全球周榜精选', asset: 'netflix.svg' },
-    'com.apple.appletv': { name: 'Apple TV', detail: '官方精品片单', asset: 'appletv.svg' },
-    amazon: { name: 'Prime Video', detail: 'TMDB 精选片库', mark: 'PV' },
-    'org.xbmc.kodi': { name: 'Kodi', detail: 'Windows Plex 私人片库', mark: 'KD' },
-    'com.beb.plxnative': { name: 'PlxNative', detail: 'Windows Plex 私人片库', mark: 'PX' },
-    'tv.plyn.app': { name: 'Plyn', detail: 'Windows Plex 私人片库', mark: 'PL' }
+    'youtube.leanback.v4': { name: 'YouTube', detail: '精选频道', asset: 'youtube.svg' },
+    'spotify-beehive': { name: 'Spotify', detail: '热门专辑', mark: '♪' },
+    netflix: { name: 'Netflix', detail: '全球周榜', asset: 'netflix.svg' },
+    'com.apple.appletv': { name: 'Apple TV', detail: '官方片单', asset: 'appletv.svg' },
+    amazon: { name: 'Prime Video', detail: 'TMDB 片库', mark: 'PV' },
+    'org.xbmc.kodi': { name: 'Kodi', detail: 'Plex 片库', mark: 'KD' },
+    'com.beb.plxnative': { name: 'PlxNative', detail: 'Plex 片库', mark: 'PX' },
+    'tv.plyn.app': { name: 'Plyn', detail: 'Plex 片库', mark: 'PL' }
   };
 
   function updateSourcesUI() {
@@ -132,7 +132,7 @@
         }
       } catch (error) {
         refreshing = false;
-        Object.keys(providers).forEach(function (id) { providers[id].status = 'cached'; providers[id].error = '内容服务暂不可用，保留已读取内容'; });
+        Object.keys(providers).forEach(function (id) { providers[id].status = 'cached'; providers[id].error = '内容服务暂不可用'; });
       }
       loading = false; emit(changed);
       if (reloadRequested) { reloadRequested = false; load(false); } else schedule();
@@ -190,10 +190,10 @@
       var empty = document.createElement('div');
       empty.className = 'source-empty';
       var heading = document.createElement('strong');
-      heading.textContent = (loading || refreshing) ? '正在读取公开来源' : '尚未接入公开来源';
+      heading.textContent = (loading || refreshing) ? '正在获取' : '暂无可用来源';
       empty.appendChild(heading);
       var copy = document.createElement('span');
-      copy.textContent = (loading || refreshing) ? '电视端服务正在获取内容…' : '检查电视网络连接后刷新。';
+      copy.textContent = (loading || refreshing) ? '请稍候…' : '请检查网络后刷新';
       empty.appendChild(copy);
       frag.appendChild(empty);
     }
@@ -338,7 +338,7 @@
     settings: function (body) {
       var intro = document.createElement('p');
       intro.className = 'sources-intro';
-      intro.textContent = '公开内容由电视端后台服务按来源读取并缓存；完全不读取个人账号、Cookie 或观看历史。';
+      intro.textContent = '本地缓存公开片单，不读取个人账号与历史。';
       body.appendChild(intro);
 
       var toolbar = document.createElement('div');
@@ -376,7 +376,7 @@
       foot.appendChild(credits);
       var note = document.createElement('p');
       note.className = 'sources-note';
-      note.textContent = '网络不可用时保留上次本地缓存；封面与内容版权归各自来源所有。';
+      note.textContent = '断网保留本地缓存，版权归原来源所有。';
       foot.appendChild(note);
       body.appendChild(foot);
 
