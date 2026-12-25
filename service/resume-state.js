@@ -1,5 +1,5 @@
 'use strict';
-exports.start = function (service, fs, launch, log, enabled) {
+exports.start = function (service, fs, launch, log, enabled, onWake) {
   var file = '/var/lib/lg-c5-home/last-screen.json';
   var desktop = 'com.gathin.tvhome';
   var saved = null, committed = null, foreground = null, writes = 0;
@@ -106,6 +106,9 @@ exports.start = function (service, fs, launch, log, enabled) {
         invalidate(); phase = 'sleep'; attempts = 0; return;
       }
       if (phase === 'active' || phase === 'restoring' || phase === 'failed') return;
+      if (phase === 'sleep' && typeof onWake === 'function') {
+        try { onWake(); } catch (e) { log('onWake hook error: ' + e.message); }
+      }
       restore();
     });
   }

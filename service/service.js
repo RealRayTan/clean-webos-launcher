@@ -116,6 +116,9 @@ function launch(reason, done) {
   });
 }
 
+var vpnManager = null;
+try { vpnManager = require('./vpn-manager').createManager({ log: log }); } catch (error) { log('vpn-manager unavailable: ' + error.message); }
+
 service.register('status', function (message) {
   message.respond({
     returnValue: true,
@@ -127,7 +130,8 @@ service.register('status', function (message) {
     inputDevices: inputFiles.length,
     startupMode: 'remember-desktop-or-input',
     resume: resumeStatus(),
-    returnOrigin: returnOrigin.status()
+    returnOrigin: returnOrigin.status(),
+    vpn: vpnManager ? vpnManager.status() : null
   });
 });
 service.register('open', function (message) { launch('requested'); message.respond({ returnValue: true }); });
@@ -146,7 +150,8 @@ service.register('closeApp', function (message) {
   });
 });
 
-require('./app-catalog').register(service);
+require('./app-catalog').register(service, vpnManager);
+if (vpnManager) vpnManager.register(service);
 require('./app-state').register(service);
 try { require('./public-content').register(service); } catch (error) { log('content unavailable: ' + error.message); }
 
@@ -194,9 +199,22 @@ log('start pid=' + process.pid + ' root=' + (process.getuid() === 0) + ' mode=he
 readInputs();
 try { require('./native-home').start(handleHome, log); } catch (error) { log('native fallback: ' + error.message); }
 
-var resumeStatus = require('./resume-state').start(service, fs, launch, log, enabled);
+var resumeStatus = require('./resume-state').start(service, fs, launch, log, enabled, function () {
+  if (vpnManager) vpnManager.onWake();
+});
 
 var returnOrigin = require('./return-origin').start(service, launch, enabled, function () { return resumeStatus().phase === 'active'; }, log);
 
 var ramManager;
 try { ramManager = require('./ram-manager').start(service, log, null); } catch (error) { log('ram-manager unavailable: ' + error.message); }
+
+if (vpnManager) {
+  try { vpnManager.start(); } catch (error) { log('vpn-manager start failed: ' + error.message); }
+  function handleSignal(sig) {
+    log('signal ' + sig + ': shutting down vpn');
+    try { vpnManager.shutdown(); } catch (e) {}
+    process.exit(0);
+  }
+  process.on('SIGTERM', function () { handleSignal('SIGTERM'); });
+  process.on('SIGINT', function () { handleSignal('SIGINT'); });
+}

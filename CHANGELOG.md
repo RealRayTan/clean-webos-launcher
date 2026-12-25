@@ -1,5 +1,14 @@
 # 版本变化
 
+## 1.8.0 — 2026-12-25
+
+- **内置 64 位 Mihomo VPN 集成（零独立 WebApp / 零额外 Node 进程）**：
+  - `service/vpn-manager.js` & `service/vpn-launch.py`：直接并入现有 `com.gathin.tvhome.service`，使用官方 64 位静态 `mihomo-linux-arm64`（`v1.19.36`，按 `service/native/MIHOMO-SOURCE-LOCK.txt` 双重 SHA256 锁定并独立部署至 `/media/developer/tvhome-vpn/bin/mihomo`，不打包进 IPK）。通过 `tun.file-descriptor: 3` + 零常驻 Python `execvpe` 绕过 LG webOS 6.12 内核缺失策略路由（`ip rule`）限制，显式 `tun.inet6-address: []` 与 `mtu: 1280` 对齐 `WARP-AWG`，支持原子路由事务/崩溃自愈回滚、内核 `inotify` 零轮询 `resolv.conf` 守护、休眠唤醒联动重连与 Unix Socket 毫秒级热切节点/延迟测速。
+  - `service/app-catalog.js`、`service/public-content.js`、`service/resume-state.js`、`service/service.js`：内置 VPN 就绪时无缝接管 `vpnStatus`/`vpnSetAutostart` 并新增 `vpnToggle`/`vpnSwitchNode`/`vpnDelay`/`vpnReload`；海报抓取优先复用内置 `127.0.0.1:10801` SOCKS5 入站；未部署内置核心时保持对 Alcyone 的向后兼容回退。
+  - `app/device.js` & `app/app.js`：左下角「网络连接」升级为桌面内原生「网络与 VPN」弹窗（开关、节点热切 `WARP-AWG`/`CF-MEDIA`/`DIRECT`、延迟测速、开机自启、状态与内存展示、LG 系统网络设置入口），零模糊、零内联几何样式。
+  - `tools/setup-vpn.py`：支持笔记本一键校验部署 Mihomo 二进制并从 `edge-routing` 推送精简 TV 配置（远端 `mihomo -t` 校验后原子覆盖并热重载，电视不存订阅 URL）。
+  - `tests/test-vpn-manager.cjs`：补充路由事务、FD 启动、热切、测速、崩溃恢复与 `app-catalog` 委派单元测试。
+
 ## 1.7.4 — 2026-12-14
 
 - **新增 Spotify 全球热门 3×2 OLED 专辑墙，并修复 YouTube 长期停留在 NASA 固定直播封面的问题**：

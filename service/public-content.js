@@ -21,15 +21,26 @@ var plexApps = { 'org.xbmc.kodi': true, 'com.beb.plxnative': true, 'tv.plyn.app'
 var definitions = {}, tmdb, plex;
 var proxyCache = { at: 0, port: 0, agents: {} };
 function proxyPort() {
-  if (Date.now() - proxyCache.at < 30000) return proxyCache.port;
+  if (Date.now() - proxyCache.at < 5000) return proxyCache.port;
   var port = 0;
   try {
-    var config = JSON.parse(fs.readFileSync('/var/lib/alcyone-singbox/core-config.json', 'utf8'));
-    var inbound = (config.inbounds || []).find(function (value) {
-      return value && value.type === 'socks' && /^127\.0\.0\.1$/.test(value.listen || '') && Number.isInteger(value.listen_port);
-    });
-    if (inbound) port = inbound.listen_port;
+    if (fs.existsSync('/tmp/tv-vpn/ctrl.sock')) {
+      port = 10801;
+      try {
+        var rs = JSON.parse(fs.readFileSync('/var/lib/lg-c5-home/vpn/route-state.json', 'utf8'));
+        if (rs && Number.isInteger(rs.socksPort) && rs.socksPort > 0) port = rs.socksPort;
+      } catch (e) {}
+    }
   } catch (error) {}
+  if (!port) {
+    try {
+      var config = JSON.parse(fs.readFileSync('/var/lib/alcyone-singbox/core-config.json', 'utf8'));
+      var inbound = (config.inbounds || []).find(function (value) {
+        return value && value.type === 'socks' && /^127\.0\.0\.1$/.test(value.listen || '') && Number.isInteger(value.listen_port);
+      });
+      if (inbound) port = inbound.listen_port;
+    } catch (error) {}
+  }
   proxyCache = { at: Date.now(), port: port, agents: proxyCache.agents };
   return port;
 }

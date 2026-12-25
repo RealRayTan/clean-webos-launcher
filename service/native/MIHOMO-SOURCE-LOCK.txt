@@ -1,0 +1,7 @@
+repo=MetaCubeX/mihomo
+version=v1.19.36
+asset=mihomo-linux-arm64-v1.19.36.gz
+url=https://github.com/MetaCubeX/mihomo/releases/download/v1.19.36/mihomo-linux-arm64-v1.19.36.gz
+gz_sha256=8ded8c0519e8c10cecdc0e41f1317e798c47947f7337c91a562600ab3ce60925
+bin_sha256=12cbf5bb870769a50ca876c75220569ccb415e2aac1c2a0c23c289a1a5c778f5
+license=GPL-3.0-only

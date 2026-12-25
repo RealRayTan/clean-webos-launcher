@@ -96,14 +96,22 @@ function isInternalSystemApp(app) {
     app.removable !== true && app.userInstalled !== true;
 }
 
-exports.register = function (service) {
+exports.register = function (service, vpnManager) {
   var vpnCache = { at: 0, payload: null };
   var vpnWaiters = null;
   var VPN_CACHE_TTL = 10000;
 
+  function hasBuiltinVpn() {
+    return !!(vpnManager && typeof vpnManager.isInstalled === 'function' && vpnManager.isInstalled());
+  }
+
   service.register('vpnStatus', function (message) {
     if (['com.gathin.tvhome', 'com.webos.app.home'].indexOf(message.sender) < 0) {
       message.respond({ returnValue: false, errorText: 'Caller not allowed' });
+      return;
+    }
+    if (hasBuiltinVpn()) {
+      message.respond(vpnManager.status());
       return;
     }
     var force = !!(message.payload && message.payload.force === true);
@@ -128,6 +136,7 @@ exports.register = function (service) {
       } else {
         result = {
           returnValue: true,
+          provider: 'alcyone',
           connected: state.vpn.connected === true && state.vpn.state === 'connected',
           autostart: state.autostart === true
         };
@@ -147,6 +156,13 @@ exports.register = function (service) {
     var enabled = message.payload && message.payload.enabled;
     if (typeof enabled !== 'boolean') {
       message.respond({ returnValue: false, errorText: '参数无效' });
+      return;
+    }
+    if (hasBuiltinVpn()) {
+      vpnManager.setAutostart(enabled, function (err, res) {
+        if (err) return message.respond({ returnValue: false, errorText: err.message || 'VPN 自启设置失败' });
+        message.respond(res || { returnValue: true, autostart: enabled });
+      });
       return;
     }
     require('child_process').execFile('/usr/bin/luna-send', [
@@ -290,12 +306,15 @@ exports.register = function (service) {
           apps.push({ id: 'com.webos.app.home', title: '桌面', icon: 'icons/lg-home.svg', iconColor: '#303038' });
           sigs.push('icons/lg-home.svg');
         }
-        var hash = computeCatalogHash(apps, sigs, vpnInstalled);
+        var builtin = hasBuiltinVpn();
+        var effectiveVpnInstalled = builtin || vpnInstalled;
+        var vpnProvider = builtin ? 'builtin' : (vpnInstalled ? 'alcyone' : 'none');
+        var hash = computeCatalogHash(apps, sigs, effectiveVpnInstalled);
         if (ifNoneMatch && ifNoneMatch === hash) {
-          finish({ returnValue: true, unchanged: true, hash: hash, vpnInstalled: vpnInstalled });
+          finish({ returnValue: true, unchanged: true, hash: hash, vpnInstalled: effectiveVpnInstalled, vpnProvider: vpnProvider });
           return;
         }
-        finish({ returnValue: true, hash: hash, apps: apps, vpnInstalled: vpnInstalled });
+        finish({ returnValue: true, hash: hash, apps: apps, vpnInstalled: effectiveVpnInstalled, vpnProvider: vpnProvider });
       }
 
       if (!pendingReads.length) {

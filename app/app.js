@@ -21,8 +21,12 @@
   var computer = CONFIG.computerInput || 'com.webos.app.hdmi4';
   var vpnId = 'com.alcyone.vpn.singbox';
   var vpnInstalled = false;
+  var vpnProvider = '';
+  var vpnState = null;
+  var vpnDelays = {};
+  var vpnBusy = false;
   function isVpnId(id) { return id === 'com.alcyone.vpn.singbox' || id === 'com.alcyone.vpn'; }
-  function hasVpn() { return vpnInstalled || !!catalog.filter(function (app) { return isVpnId(app.id); })[0]; }
+  function hasVpn() { return vpnInstalled || vpnProvider === 'builtin' || !!catalog.filter(function (app) { return isVpnId(app.id); })[0]; }
   var defaults = ['com.biliwebos.app', 'youtube.leanback.v4', 'netflix', 'com.beb.plxnative', 'com.apple.appletv'];
   var cinemaFallbackIds = { 'org.xbmc.kodi': true, 'com.beb.plxnative': true, 'tv.plyn.app': true };
   var brands = {
@@ -325,8 +329,13 @@
       });
     }
     else if (action === 'network') {
-      if (hasVpn()) launch(vpnId); else launch('com.palm.app.settings', { target: 'network' });
-      zone = 'list'; updateZones();
+      if (vpnProvider === 'builtin' || (vpnState && vpnState.provider === 'builtin')) {
+        openDialog('vpn');
+        refreshVpn(true);
+      } else {
+        if (hasVpn()) launch(vpnId); else launch('com.palm.app.settings', { target: 'network' });
+        zone = 'list'; updateZones();
+      }
     }
   }
 
@@ -735,6 +744,7 @@
       loadingApps = false;
       if (!result || !result.returnValue) { if (notify) toast('刷新失败，保留原有列表'); return; }
       if (result.vpnInstalled !== undefined) vpnInstalled = !!result.vpnInstalled;
+      if (typeof result.vpnProvider === 'string') vpnProvider = result.vpnProvider;
       var key = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.key;
       var selected = items[index] && items[index].id;
       if (result.unchanged === true) {
@@ -769,18 +779,38 @@
       if (notify) toast('已刷新应用列表');
     }, notify ? '' : catalogHash);
   }
+  function updateVpnLabel(result) {
+    if (!vpnLabelEl) return;
+    if (!result || !result.returnValue) { vpnLabelEl.textContent = 'VPN 状态暂不可用'; return; }
+    if (result.provider === 'builtin') {
+      if (result.state === 'connecting') vpnLabelEl.textContent = '正在连接…';
+      else if (result.connected) vpnLabelEl.textContent = '已连接 · ' + (result.activeNode || 'VPN');
+      else vpnLabelEl.textContent = 'VPN 未连接';
+      return;
+    }
+    vpnLabelEl.textContent = result.connected ? 'VPN 已连接' : 'VPN 未连接';
+  }
   function refreshVpn(force) {
     if (document.hidden || !vpnLabelEl) return;
     if (!hasVpn()) { vpnLabelEl.textContent = '打开网络设置'; return; }
-    if (!TVDevice.available) { vpnLabelEl.textContent = 'Alcyone VPN'; return; }
+    if (!TVDevice.available) { vpnLabelEl.textContent = vpnProvider === 'builtin' ? '内置 VPN' : 'Alcyone VPN'; return; }
     var now = Date.now();
     if (!force && now - lastVpnRefreshAt < 15000) return;
     lastVpnRefreshAt = now;
     var request = ++vpnRequest;
     TVDevice.vpnStatus(function (result) {
       if (request !== vpnRequest || document.hidden) return;
-      if (result.returnValue && typeof result.autostart === 'boolean') vpnAutostart = result.autostart;
-      vpnLabelEl.textContent = !result.returnValue ? 'VPN 状态暂不可用' : result.connected ? 'VPN 已连接' : 'VPN 未连接';
+      if (result && result.returnValue) {
+        vpnState = result;
+        if (typeof result.provider === 'string') vpnProvider = result.provider;
+        if (typeof result.autostart === 'boolean') vpnAutostart = result.autostart;
+      }
+      updateVpnLabel(result);
+      if (dialogType === 'vpn') {
+        var focusedKey = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.key;
+        renderVpn();
+        focusKey(focusedKey || 'vpn-toggle-on');
+      }
       if (dialogType === 'settings' && typeof vpnAutostart === 'boolean') {
         var onBtn = body.querySelector('[data-key="vpn-auto-on"]');
         var offBtn = body.querySelector('[data-key="vpn-auto-off"]');
@@ -814,10 +844,11 @@
     if (overlay.hidden) returnZone = zone;
     scene.dataset.dialogOpen = 'true';
     overlay.hidden = false; dialogType = type; body.innerHTML = ''; body.scrollTop = 0; panel.scrollTop = 0; panel.dataset.view = type;
-    dialogTitleEl.textContent = { all: '全部应用', manage: '编辑桌面', order: '调整首页顺序', settings: '设置', sources: '内容来源', inputs: '选择输入源', devices: '输入源标签', weather: '天气与日落' }[type];
+    dialogTitleEl.textContent = { all: '全部应用', manage: '编辑桌面', order: '调整首页顺序', settings: '设置', sources: '内容来源', inputs: '选择输入源', devices: '输入源标签', weather: '天气与日落', vpn: '网络与 VPN' }[type];
     if (type === 'all' || type === 'manage') renderCatalog(type === 'manage');
     if (type === 'settings') renderSettings();
     if (type === 'weather') renderWeather();
+    if (type === 'vpn') renderVpn();
     if (type === 'sources') PublicContent.settings(body);
     if (type === 'inputs') renderInputs();
     if (type === 'devices') renderDevices();
@@ -995,6 +1026,135 @@
       refreshVpn(true);
     }
     systemSection.appendChild(action('LG 系统设置', '电视系统与网络', 'settings.svg', 'system-settings', function () { launch('com.palm.app.settings'); }));
+    body.appendChild(layout);
+  }
+  function renderVpn() {
+    body.innerHTML = '';
+    var st = vpnState || { connected: false, state: 'idle', activeNode: '', nodes: ['WARP-AWG', 'CF-MEDIA', 'DIRECT'], rssMb: 0, autostart: vpnAutostart === true, lastError: '' };
+    var connected = st.connected === true;
+    var nodes = (Array.isArray(st.nodes) && st.nodes.length) ? st.nodes : ['WARP-AWG', 'CF-MEDIA', 'DIRECT'];
+    var activeNode = st.activeNode || nodes[0] || '';
+
+    var layout = document.createElement('div'); layout.className = 'settings-layout';
+    function section(title) {
+      var node = document.createElement('section'); node.className = 'settings-section';
+      var heading = document.createElement('h3'); heading.textContent = title; node.appendChild(heading);
+      layout.appendChild(node); return node;
+    }
+
+    var summaryCard = document.createElement('div');
+    summaryCard.className = 'settings-row';
+    summaryCard.style.padding = '16px 20px';
+    summaryCard.style.background = 'var(--surface)';
+    summaryCard.style.borderRadius = '12px';
+    var sumLeft = document.createElement('div');
+    var sumTitle = document.createElement('div');
+    sumTitle.style.fontSize = '24px'; sumTitle.style.fontWeight = '600';
+    sumTitle.textContent = vpnBusy ? '正在切换 VPN 状态…' : (connected ? ('已连接 · ' + (activeNode || 'TV-PROXY')) : 'VPN 未连接');
+    var sumSub = document.createElement('div');
+    sumSub.style.fontSize = '16px'; sumSub.style.color = 'var(--muted)'; sumSub.style.marginTop = '6px';
+    if (st.lastError && !connected) {
+      sumSub.textContent = '上次错误：' + st.lastError;
+    } else if (connected) {
+      sumSub.textContent = '内核：Mihomo 64-bit' + (st.rssMb ? (' · 内存 ' + st.rssMb + ' MiB') : '') + ' · 透明 TUN 分流';
+    } else {
+      sumSub.textContent = '内核：Mihomo 64-bit（内置单进程，配置由笔记本推送更新）';
+    }
+    sumLeft.appendChild(sumTitle); sumLeft.appendChild(sumSub);
+    summaryCard.appendChild(sumLeft);
+    layout.appendChild(summaryCard);
+
+    var connSec = section('连接控制');
+    var toggleRow = document.createElement('div'); toggleRow.className = 'settings-row';
+    var toggleLbl = document.createElement('span'); toggleLbl.textContent = 'VPN 开关'; toggleRow.appendChild(toggleLbl);
+    var toggleGrp = document.createElement('div'); toggleGrp.className = 'choice-group'; toggleRow.appendChild(toggleGrp);
+    function doToggle(enable) {
+      if (vpnBusy) return;
+      vpnBusy = true;
+      renderVpn();
+      focusKey(enable ? 'vpn-toggle-on' : 'vpn-toggle-off');
+      TVDevice.vpnToggle(enable, function (res) {
+        vpnBusy = false;
+        if (!res || !res.returnValue) {
+          if (res && res.status) vpnState = res.status;
+          toast((res && res.errorText) || (enable ? 'VPN 连接失败' : 'VPN 断开失败'));
+        } else {
+          vpnState = res;
+          vpnDelays = {};
+          updateVpnLabel(res);
+          toast(enable ? ('VPN 已连接 · ' + (res.activeNode || '')) : 'VPN 已断开');
+        }
+        if (dialogType === 'vpn') { renderVpn(); focusKey(enable ? 'vpn-toggle-on' : 'vpn-toggle-off'); }
+      });
+    }
+    var connOn = button('开启', 'choice' + (connected ? ' selected' : ''), 'vpn-toggle-on', function () { doToggle(true); });
+    var connOff = button('关闭', 'choice' + (!connected ? ' selected' : ''), 'vpn-toggle-off', function () { doToggle(false); });
+    connOn.setAttribute('aria-pressed', String(connected));
+    connOff.setAttribute('aria-pressed', String(!connected));
+    if (vpnBusy) { connOn.disabled = true; connOff.disabled = true; }
+    toggleGrp.appendChild(connOn); toggleGrp.appendChild(connOff);
+    connSec.appendChild(toggleRow);
+
+    var nodeRow = document.createElement('div'); nodeRow.className = 'settings-row';
+    var nodeLbl = document.createElement('span'); nodeLbl.textContent = '线路节点'; nodeRow.appendChild(nodeLbl);
+    var nodeGrp = document.createElement('div'); nodeGrp.className = 'choice-group'; nodeRow.appendChild(nodeGrp);
+    nodes.forEach(function (name) {
+      var delayVal = vpnDelays[name];
+      var labelText = name + (typeof delayVal === 'number' ? (' · ' + delayVal + 'ms') : (delayVal === null ? ' · 超时' : ''));
+      var isSel = activeNode === name;
+      var btn = button(labelText, 'choice' + (isSel ? ' selected' : ''), 'vpn-node-' + name, function () {
+        if (vpnBusy) return;
+        TVDevice.vpnSwitchNode(name, function (res) {
+          if (!res || !res.returnValue) { toast((res && res.errorText) || '切换节点失败'); return; }
+          vpnState = res;
+          updateVpnLabel(res);
+          toast('已切换线路：' + name);
+          if (dialogType === 'vpn') { renderVpn(); focusKey('vpn-node-' + name); }
+        });
+      });
+      btn.setAttribute('aria-pressed', String(isSel));
+      nodeGrp.appendChild(btn);
+    });
+    connSec.appendChild(nodeRow);
+
+    var autoRow = document.createElement('div'); autoRow.className = 'settings-row';
+    var autoLbl = document.createElement('span'); autoLbl.textContent = '开机自动连接'; autoRow.appendChild(autoLbl);
+    var autoGrp = document.createElement('div'); autoGrp.className = 'choice-group'; autoRow.appendChild(autoGrp);
+    var autoVal = typeof st.autostart === 'boolean' ? st.autostart : (vpnAutostart === true);
+    function doAuto(val) {
+      TVDevice.vpnSetAutostart(val, function (res) {
+        if (!res || !res.returnValue) { toast((res && res.errorText) || '设置失败'); return; }
+        vpnAutostart = !!val;
+        if (vpnState) vpnState.autostart = vpnAutostart;
+        toast(vpnAutostart ? '已开启开机自动连接 VPN' : '已关闭开机自动连接 VPN');
+        if (dialogType === 'vpn') { renderVpn(); focusKey(val ? 'vpn-panel-auto-on' : 'vpn-panel-auto-off'); }
+      });
+    }
+    var aOn = button('开启', 'choice' + (autoVal ? ' selected' : ''), 'vpn-panel-auto-on', function () { doAuto(true); });
+    var aOff = button('关闭', 'choice' + (!autoVal ? ' selected' : ''), 'vpn-panel-auto-off', function () { doAuto(false); });
+    aOn.setAttribute('aria-pressed', String(autoVal));
+    aOff.setAttribute('aria-pressed', String(!autoVal));
+    autoGrp.appendChild(aOn); autoGrp.appendChild(aOff);
+    connSec.appendChild(autoRow);
+
+    var toolsSec = section('诊断与系统');
+    var toolsRow = document.createElement('div'); toolsRow.className = 'choice-group';
+    toolsRow.appendChild(button('线路测速', 'choice', 'vpn-delay-btn', function () {
+      if (!connected) { toast('请先开启 VPN 再测速'); return; }
+      toast('正在测速…');
+      TVDevice.vpnDelay(function (res) {
+        if (!res || !res.returnValue || !res.delays) { toast((res && res.errorText) || '测速失败'); return; }
+        vpnDelays = res.delays;
+        toast('测速完成');
+        if (dialogType === 'vpn') { renderVpn(); focusKey('vpn-delay-btn'); }
+      });
+    }));
+    toolsRow.appendChild(button('LG 系统网络设置', 'choice', 'vpn-lg-net', function () {
+      closeDialog();
+      launch('com.palm.app.settings', { target: 'network' });
+    }));
+    toolsSec.appendChild(toolsRow);
+
     body.appendChild(layout);
   }
   function renderWeather() {
